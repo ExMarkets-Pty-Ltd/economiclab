@@ -4,7 +4,12 @@
   "type": "commonjs",
   "scripts": {
     "dev": "netlify dev",
-    "start": "netlify dev"
+    "start": "netlify dev",
+    "cf:assets": "node scripts/build-cloudflare-assets.mjs",
+    "cf:dev": "npm run cf:assets && npx --yes wrangler@4.171.0 dev --config wrangler.jsonc",
+    "cf:deploy:staging": "npm run cf:assets && npx --yes wrangler@4.171.0 deploy --config wrangler.jsonc",
+    "cf:deploy:staging:temporary": "npm run cf:assets && npx --yes wrangler@4.171.0 deploy --config wrangler.jsonc --temporary",
+    "test:cf-staging": "npm run cf:assets && node --test test/cloudflare-staging.test.mjs"
   },
   "dependencies": {
     "@twelvedata/twelvedata-node": "^1.2.7"

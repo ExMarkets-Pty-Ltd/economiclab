@@ -168,6 +168,13 @@
 
   renderNavigation();
 
+  const tradingSessionsScript = document.createElement('script');
+  tradingSessionsScript.src = '/assets/js/live-trading-sessions.js';
+  tradingSessionsScript.addEventListener('error', function () {
+    console.error('Unable to load the live trading sessions component');
+  }, { once: true });
+  document.head.appendChild(tradingSessionsScript);
+
   function updateLocalTime() {
     const time = document.querySelector('[data-local-time]');
     if (!time) return;

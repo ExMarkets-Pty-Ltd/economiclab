@@ -219,6 +219,227 @@ body {
   font-weight: 700;
 }
 
+.live-session-tape {
+  width: 100%;
+  margin-bottom: 10px;
+  background: var(--color-nav-secondary, #314366);
+  color: var(--color-on-nav, #fff);
+  border-bottom: 2px solid var(--color-header-trim, #39ad39);
+}
+
+.live-session-tape__track {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+.live-session-tape__item {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.45rem;
+  padding: 0.35rem 0.9rem;
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.live-session-tape__item:first-child {
+  padding-left: 0;
+}
+
+.live-session-tape__item:last-child {
+  border-right: 0;
+}
+
+.live-session-tape__dot,
+.live-session-card__dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  flex: 0 0 0.48rem;
+  border-radius: 50%;
+  background: #8b949e;
+}
+
+.live-session-tape__item[data-status="open"] .live-session-tape__dot,
+.live-session-card[data-status="open"] .live-session-card__dot {
+  background: #28a745;
+}
+
+.live-session-card[data-status="closing-soon"] .live-session-card__dot {
+  background: #f0a329;
+}
+
+.live-session-tape__name {
+  font-weight: 700;
+  letter-spacing: 0.025em;
+}
+
+.live-session-tape__status {
+  color: #c6ccd5;
+  font-size: 0.64rem;
+}
+
+.live-session-tape__item[data-status="open"] .live-session-tape__status {
+  color: #88d98e;
+}
+
+.live-session-tape__time {
+  margin-left: auto;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.live-sessions-section {
+  margin: 0 0 0.85rem;
+}
+
+.live-sessions-panel {
+  padding: 0.7rem;
+}
+
+.live-sessions-panel .terminal-section-bar {
+  margin-bottom: 0.55rem;
+}
+
+.live-sessions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.live-session-card {
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  background: var(--terminal-bg);
+  border: 1px solid var(--terminal-border);
+}
+
+.live-session-card__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.live-session-card__heading h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.live-session-card__status {
+  margin-left: auto;
+  color: #697c91;
+  font-size: 0.61rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.live-session-card[data-status="open"] .live-session-card__status {
+  color: #16802b;
+}
+
+.live-session-card[data-status="closing-soon"] .live-session-card__status {
+  color: #a66300;
+}
+
+.live-session-card__clock {
+  display: block;
+  margin: 0.3rem 0 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.live-session-card__countdown {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.3rem;
+  color: var(--terminal-muted);
+  font-size: 0.65rem;
+}
+
+.live-session-card__countdown strong {
+  color: var(--terminal-text);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.live-session-card__details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem 0.45rem;
+  margin: 0.35rem 0 0;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--terminal-border);
+}
+
+.live-session-card__details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.61rem;
+}
+
+.live-session-card__details dt {
+  color: var(--terminal-muted);
+}
+
+.live-session-card__details dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-session-card__zone {
+  grid-column: 1 / -1;
+}
+
+.live-session-card__zone dd {
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+
+@media (max-width: 760px) {
+  .live-session-tape__track {
+    width: 100%;
+    padding-inline: var(--site-gutter, 16px);
+  }
+
+  .live-session-tape__item {
+    flex: 0 0 172px;
+    padding-inline: 0.75rem;
+  }
+
+  .live-session-tape__item:first-child {
+    padding-left: 0.75rem;
+  }
+
+  .live-sessions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .live-session-card {
+    padding: 0.45rem;
+  }
+
+  .live-session-card__details div {
+    font-size: 0.57rem;
+  }
+}
+
 .terminal-ticker-track .market-panel__symbol,
 .terminal-ticker-track .market-panel__details {
   display: none;
@@ -1544,7 +1765,7 @@ main a:not(.btn):focus-visible {
 .site-nav__logo-section {
   position: relative;
   z-index: 1;
-  flex: 0 0 180px;
+  flex: 0 0 211px;
   height: 50px;
   background: var(--color-header-trim);
   clip-path: polygon(0 0, 100% 0, calc(100% - 25px) 100%, 0 100%);
@@ -1569,9 +1790,9 @@ main a:not(.btn):focus-visible {
 }
 
 .site-nav__brand img {
-  width: 108px;
+  width: 162px;
   height: auto;
-  max-height: 24px;
+  max-height: 36px;
   object-fit: contain;
 }
 
@@ -1793,9 +2014,18 @@ main a:not(.btn):focus-visible {
 }
 
 .market-footer__brand {
+  display: inline-flex;
+  align-items: center;
   color: var(--color-on-nav);
   font-size: 1rem;
   font-weight: 700;
+}
+
+.market-footer__brand img {
+  display: block;
+  width: 150px;
+  height: auto;
+  object-fit: contain;
 }
 
 .market-footer__identity p,
@@ -1853,7 +2083,7 @@ main a:not(.btn):focus-visible {
 
 @media (max-width: 1200px) and (min-width: 961px) {
   .site-nav__logo-section {
-    flex-basis: 155px;
+    flex-basis: 188px;
   }
 
   .site-nav__identity {
@@ -1862,7 +2092,7 @@ main a:not(.btn):focus-visible {
   }
 
   .site-nav__brand img {
-    width: 98px;
+    width: 147px;
   }
 
   .site-nav__subnav {
@@ -1945,8 +2175,8 @@ main a:not(.btn):focus-visible {
   }
 
   .site-nav__brand img {
-    width: 108px;
-    max-height: 24px;
+    width: 162px;
+    max-height: 36px;
   }
 
   .site-nav__subnav {
@@ -2054,7 +2284,7 @@ main a:not(.btn):focus-visible {
 
 @media (max-width: 360px) {
   .site-nav__brand img {
-    width: 96px;
+    width: 144px;
   }
 
   .site-nav__identity {
@@ -2063,6 +2293,7 @@ main a:not(.btn):focus-visible {
 
   .site-nav__actions {
     gap: 0.05rem;
+    margin-right: -10px;
   }
 
   .site-nav__link {

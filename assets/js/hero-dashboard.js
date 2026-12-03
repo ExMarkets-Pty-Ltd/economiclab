@@ -95,18 +95,18 @@
     var width = rect.width;
     var height = rect.height;
 
-    // Get theme-aware colors
+    // Keep chart colors aligned with the single public-site palette.
     var bgColor = window.getComputedStyle(document.documentElement).getPropertyValue('--color-surface-2').trim();
     var primaryColor = window.getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim();
     var textMutedColor = window.getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim();
 
     // Clear canvas with background color
-    ctx.fillStyle = bgColor || '#F3F6FA';
+    ctx.fillStyle = bgColor || '#F4F6F9';
     ctx.fillRect(0, 0, width, height);
 
     if (!chartData.length) {
       // No data yet
-      ctx.fillStyle = textMutedColor || '#667085';
+      ctx.fillStyle = textMutedColor || '#697C91';
       ctx.font = '14px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(hasReceivedMarketData ? 'Intraday chart data unavailable' : 'Waiting for market data...', width / 2, height / 2);
@@ -134,7 +134,7 @@
     });
 
     // Draw line chart
-    ctx.strokeStyle = primaryColor || '#05EEFC';
+    ctx.strokeStyle = primaryColor || '#0E5094';
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -147,15 +147,15 @@
     }
     ctx.stroke();
 
-    // Draw gradient fill under line
+    // Draw a translucent fill under the line
     if (points.length) {
       ctx.lineTo(points[points.length - 1].x, chartHeight + startY);
       ctx.lineTo(points[0].x, chartHeight + startY);
-      ctx.fillStyle = 'rgba(5, 238, 252, 0.1)';
+      ctx.fillStyle = 'rgba(14, 80, 148, 0.1)';
       ctx.fill();
 
       // Draw data points
-      ctx.fillStyle = primaryColor || '#05EEFC';
+      ctx.fillStyle = primaryColor || '#0E5094';
       for (var i = 0; i < points.length; i++) {
         ctx.beginPath();
         ctx.arc(points[i].x, points[i].y, 3, 0, Math.PI * 2);
@@ -199,27 +199,6 @@
     if (!priceEl) return; // Hero dashboard not on this page
     document.addEventListener('economiclab:market-data-updated', handleMarketData);
     document.addEventListener('economiclab:market-data-error', handleFetchError);
-
-    // Handle theme changes
-    document.addEventListener('change', function (e) {
-      if (e.target && e.target.dataset && e.target.dataset.themeToggle !== undefined) {
-        setTimeout(redrawChart, 50); // Redraw chart with new theme colors
-      }
-    });
-
-    // Also watch for direct HTML theme attribute changes
-    var observer = new MutationObserver(function (mutations) {
-      mutations.forEach(function (mutation) {
-        if (mutation.attributeName === 'data-theme') {
-          setTimeout(redrawChart, 50);
-        }
-      });
-    });
-
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme']
-    });
 
   }
 

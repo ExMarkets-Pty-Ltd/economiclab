@@ -4,6 +4,27 @@
     <loc>https://economiclab.co.za/</loc>
   </url>
   <url>
+    <loc>https://economiclab.co.za/forums</loc>
+  </url>
+  <url>
+    <loc>https://economiclab.co.za/trades</loc>
+  </url>
+  <url>
+    <loc>https://economiclab.co.za/calendar</loc>
+  </url>
+  <url>
+    <loc>https://economiclab.co.za/brokers</loc>
+  </url>
+  <url>
+    <loc>https://economiclab.co.za/broker-comparison</loc>
+  </url>
+  <url>
+    <loc>https://economiclab.co.za/news</loc>
+  </url>
+  <url>
+    <loc>https://economiclab.co.za/analysis</loc>
+  </url>
+  <url>
     <loc>https://economiclab.co.za/about</loc>
   </url>
   <url>
@@ -17,12 +38,6 @@
   </url>
   <url>
     <loc>https://economiclab.co.za/about/terms-of-use/</loc>
-  </url>
-  <url>
-    <loc>https://economiclab.co.za/articles/article-template</loc>
-  </url>
-  <url>
-    <loc>https://economiclab.co.za/blog</loc>
   </url>
   <url>
     <loc>https://economiclab.co.za/companies</loc>
@@ -61,9 +76,6 @@
     <loc>https://economiclab.co.za/data/calendars/earnings/</loc>
   </url>
   <url>
-    <loc>https://economiclab.co.za/data/calendars/economics/</loc>
-  </url>
-  <url>
     <loc>https://economiclab.co.za/data/calendars/ipos/</loc>
   </url>
   <url>
@@ -73,17 +85,20 @@
     <loc>https://economiclab.co.za/education</loc>
   </url>
   <url>
-    <loc>https://economiclab.co.za/insights</loc>
-  </url>
-  <url>
     <loc>https://economiclab.co.za/markets</loc>
   </url>
-  <url>
-    <loc>https://economiclab.co.za/markets/broker-comparison/</loc>
-  </url>
-  <url>
-    <loc>https://economiclab.co.za/markets/brokers/</loc>
-  </url>
+  <url><loc>https://economiclab.co.za/markets/eurusd</loc></url>
+  <url><loc>https://economiclab.co.za/markets/gbpusd</loc></url>
+  <url><loc>https://economiclab.co.za/markets/audusd</loc></url>
+  <url><loc>https://economiclab.co.za/markets/nzdusd</loc></url>
+  <url><loc>https://economiclab.co.za/markets/usdjpy</loc></url>
+  <url><loc>https://economiclab.co.za/markets/usdchf</loc></url>
+  <url><loc>https://economiclab.co.za/markets/usdcad</loc></url>
+  <url><loc>https://economiclab.co.za/markets/usdzar</loc></url>
+  <url><loc>https://economiclab.co.za/markets/gold</loc></url>
+  <url><loc>https://economiclab.co.za/markets/us-oil</loc></url>
+  <url><loc>https://economiclab.co.za/markets/us-dollar-index</loc></url>
+  <url><loc>https://economiclab.co.za/markets/btcusd</loc></url>
   <url>
     <loc>https://economiclab.co.za/markets/overview/</loc>
   </url>

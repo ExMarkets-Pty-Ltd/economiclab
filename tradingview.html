@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <script src="/assets/js/theme-init.js"></script>
+    
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TradingView Charts | EconomicLab Data</title>
@@ -86,16 +86,12 @@
             <a class="btn btn--primary btn--small" href="#newsletter">Subscribe</a>
           </li>
           <li class="site-nav__mobile-utility">
-            <button class="btn btn--ghost btn--small theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">
-              <span class="theme-toggle__icon" aria-hidden="true">☀</span>
-            </button>
+            
           </li>
         </ul>
 
         <div class="site-nav__actions">
-          <button class="btn btn--ghost btn--small theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to light mode">
-            <span class="theme-toggle__icon" aria-hidden="true">☀</span>
-          </button>
+          
           <button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button>
           <a class="btn btn--primary btn--small" href="#newsletter">Subscribe</a>
         </div>
@@ -105,14 +101,6 @@
     <main id="content">
       <div class="container section"><a class="back-navigation" href="/data">← Back to Data</a></div>
       <section class="container section" aria-labelledby="tradingview-title">
-        <div class="section__heading">
-          <p class="text-uppercase">TradingView charts</p>
-          <h1 id="tradingview-title">Open interactive market charts</h1>
-          <p class="lead">
-            Review price action for indices, currencies and commodities with technical overlays and timeframes designed for traders.
-          </p>
-        </div>
-
         <div class="card card--elevated">
           <div class="stack">
             <div class="news-feature__media" role="img" aria-label="Placeholder illustration for TradingView chart tools"></div>
@@ -133,7 +121,6 @@
           <script src="https://s3.tradingview.com/tv.js"></script>
           <script>
             (function() {
-              var theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'Light' : 'Dark';
               if (window.TradingView) {
                 new TradingView.widget({
                   "width": "100%",
@@ -141,7 +128,7 @@
                   "symbol": "NASDAQ:QQQ",
                   "interval": "D",
                   "timezone": "Etc/UTC",
-                  "theme": theme.toLowerCase(),
+                  "theme": "light",
                   "style": "1",
                   "locale": "en",
                   "container_id": "tradingview_widget"

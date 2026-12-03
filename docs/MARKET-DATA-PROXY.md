@@ -227,7 +227,7 @@ Testing checklist (before publishing)
 - Deploy the proxy with environment variables and test `curl` responses.
 - Set the client `window.ExMarketsMarketData.setEndpoint(...)` to the deployed URL and verify all 7 cards populate correctly.
 - Confirm no API key is visible in page source or network calls.
-- Test the site in light/dark theme and mobile/desktop.
+- Test the fixed public-site palette on mobile and desktop.
 
 Support
 

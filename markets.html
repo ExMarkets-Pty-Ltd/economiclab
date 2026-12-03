@@ -1,545 +1,82 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <script src="/assets/js/theme-init.js"></script>
+
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Markets | Financial Markets Research & Insights | EconomicLab</title>
-    <meta
-      name="description"
-      content="Explore global financial markets through market data, research and analytical insights across forex, commodities, indices, equities and digital assets."
-    />
-    <link rel="canonical" href="https://economiclab.co.za/markets" />
+    <title>Market Data | EconomicLab</title>
+    <meta name="description" content="View available EconomicLab forex, commodity, index and cryptocurrency quotes with provider status and timestamps." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Markets | Financial Markets Research & Insights | EconomicLab" />
-    <meta
-      property="og:description"
-      content="Explore global financial markets through market data, research and analytical insights across forex, commodities, indices, equities and digital assets."
-    />
+    <meta property="og:title" content="Market Data | EconomicLab" />
+    <meta property="og:description" content="Provider-backed market quotes for supported global instruments." />
     <meta property="og:site_name" content="EconomicLab" />
-    <link rel="stylesheet" href="assets/css/style.css" />
-    <link rel="icon" href="favicon.ico" sizes="any" />
+    <link rel="canonical" href="https://economiclab.co.za/markets" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
   </head>
   <body>
-    <header class="site-nav" role="banner">
-      <div class="site-nav__inner">
-        <a class="site-nav__brand" href="/" aria-label="EconomicLab home">
-          <img class="logo logo-light" src="assets/images/ExMarkets Premium Transparent Black logo.png" alt="EconomicLab" />
-          <img class="logo logo-dark" src="assets/images/ExMarkets White Transparent logo.png" alt="EconomicLab" />
-          <span class="sr-only">EconomicLab</span>
-        </a>
+    <header class="site-nav" role="banner"></header>
+    <main class="terminal-page" id="content">
+      <div class="site-container terminal-container">
+        <section class="terminal-ticker" aria-labelledby="market-snapshot-heading">
+          <div class="terminal-section-bar">
+            <h2 id="market-snapshot-heading">Live quote snapshot</h2>
+            <span>Quotes may be delayed; check each provider timestamp.</span>
+          </div>
+          <div class="terminal-ticker-track" id="live-market-grid" aria-live="polite">
+            <article class="market-panel" data-id="EURUSD"></article>
+            <article class="market-panel" data-id="GBPUSD"></article>
+            <article class="market-panel" data-id="AUDUSD"></article>
+            <article class="market-panel" data-id="NZDUSD"></article>
+            <article class="market-panel" data-id="USDJPY"></article>
+            <article class="market-panel" data-id="USDCHF"></article>
+            <article class="market-panel" data-id="USDCAD"></article>
+            <article class="market-panel" data-id="USDZAR"></article>
+            <article class="market-panel" data-id="XAUUSD"></article>
+            <article class="market-panel" data-id="USOIL"></article>
+            <article class="market-panel" data-id="USDIndex"></article>
+            <article class="market-panel" data-id="BTCUSD"></article>
+          </div>
+          <p class="terminal-disclosure" id="market-disclosure">Quotes are loading from the EconomicLab market-data service.</p>
+        </section>
 
-        <button
-          class="site-nav__toggle btn btn--ghost btn--small"
-          type="button"
-          data-nav-toggle
-          aria-expanded="false"
-          aria-controls="site-navigation"
-          aria-label="Open menu"
-        >
-          ☰
-        </button>
+        <section class="terminal-panel terminal-table-panel" aria-labelledby="market-table-heading">
+          <div class="terminal-section-bar">
+            <h2 id="market-table-heading">Instrument quotes</h2>
+            <span>Last price; separate bid/ask quotes are not available in this feed.</span>
+          </div>
+          <div class="terminal-filter-row">
+            <label class="sr-only" for="market-filter">Search market instruments</label>
+            <input class="terminal-search" id="market-filter" type="search" data-market-filter placeholder="Search instruments" />
+            <label class="sr-only" for="market-category">Filter by asset class</label>
+            <select class="terminal-select" id="market-category" data-market-category>
+              <option value="all">All asset classes</option>
+              <option value="forex">Forex</option>
+              <option value="commodities">Commodities</option>
+              <option value="indices">Indices</option>
+              <option value="crypto">Cryptocurrencies</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table class="table terminal-table">
+              <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">Change %</th><th scope="col">Market status</th></tr></thead>
+              <tbody id="forex-table-body" data-market-table="all">
+                <tr><td colspan="5">Waiting for provider quotes…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="terminal-disclosure">Data supplied through EconomicLab's server-side Twelve Data proxy. No provider API key is sent to the browser.</p>
+        </section>
 
-        <ul class="site-nav__links" id="site-navigation" data-nav-menu>
-          <li class="has-submenu">
-            <div class="site-nav__parent">
-              <a class="site-nav__link" href="/insights">Insights</a>
-              <button class="site-nav__dropdown-btn" type="button" aria-expanded="false" aria-controls="submenu-insights" aria-label="Toggle Insights submenu">▾</button>
-            </div>
-            <ul class="submenu" id="submenu-insights">
-              <li><a class="site-nav__link" href="/markets">Markets</a></li>
-              <li><a class="site-nav__link" href="/companies">Business</a></li>
-              <li><a class="site-nav__link" href="/technology">Technology</a></li>
-              <li><a class="site-nav__link" href="/economy">Economy</a></li>
-            </ul>
-          </li>
-          <li class="has-submenu">
-            <div class="site-nav__parent">
-              <a class="site-nav__link" href="/data">Data</a>
-              <button class="site-nav__dropdown-btn" type="button" aria-expanded="false" aria-controls="submenu-resources" aria-label="Toggle Resources submenu">▾</button>
-            </div>
-            <ul class="submenu" id="submenu-resources">
-              <li><a class="site-nav__link" href="/data/calendars/economics/">Economic Calendar</a></li>
-              <li><a class="site-nav__link" href="/tradingview">Charts</a></li>
-              <li><a class="site-nav__link" href="/markets/broker-comparison/">Broker Comparison</a></li>
-            </ul>
-          </li>
-          <li><a class="site-nav__link" href="/companies">Companies</a></li>
-          <li><a class="site-nav__link" href="/blog">Blog</a></li>
-          <li class="has-submenu">
-            <div class="site-nav__parent">
-              <a class="site-nav__link" href="/about">About</a>
-              <button class="site-nav__dropdown-btn" type="button" aria-expanded="false" aria-controls="submenu-about" aria-label="Toggle About submenu">▾</button>
-            </div>
-            <ul class="submenu" id="submenu-about">
-              <li><a class="site-nav__link" href="/about/">About EconomicLab</a></li>
-              <li><a class="site-nav__link" href="/contact">Contact</a></li>
-            </ul>
-          </li>
-
-          <li class="site-nav__mobile-divider"></li>
-
-          <li class="site-nav__mobile-utility">
-            <button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button>
-          </li>
-          <li class="site-nav__mobile-utility">
-            <a class="btn btn--primary btn--small" href="#newsletter">Subscribe</a>
-          </li>
-          <li class="site-nav__mobile-utility">
-            <button class="btn btn--ghost btn--small theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">
-              <span class="theme-toggle__icon" aria-hidden="true">☀</span>
-            </button>
-          </li>
-        </ul>
-
-        <div class="site-nav__actions">
-          <button class="btn btn--ghost btn--small theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to light mode">
-            <span class="theme-toggle__icon" aria-hidden="true">☀</span>
-          </button>
-          <button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button>
-          <a class="btn btn--primary btn--small" href="#newsletter">Subscribe</a>
-        </div>
+        <section class="terminal-card-grid" style="margin-top:.85rem" aria-label="Market-data coverage">
+          <article class="terminal-card"><h2>Forex</h2><p>Major pairs and USD/ZAR, subject to provider availability.</p></article>
+          <article class="terminal-card"><h2>Commodities</h2><p>Gold and crude-oil proxy symbols where returned by the provider.</p></article>
+          <article class="terminal-card"><h2>Indices &amp; digital assets</h2><p>US Dollar Index and Bitcoin quotes are included where available.</p></article>
+        </section>
       </div>
-    </header>
-
-    <main id="content">
-      <section class="container section" aria-labelledby="markets-page-title">
-        <div class="section__heading">
-          <p class="text-uppercase">Markets</p>
-          <h1 id="markets-page-title">Explore global financial markets through market data and research.</h1>
-          <p class="lead">
-            EconomicLab delivers market intelligence and analytical context across major currencies, commodities, indices, equities and digital assets.
-          </p>
-        </div>
-      </section>
-
-      <section class="container section" aria-labelledby="overview-title">
-        <div class="section__heading">
-          <p class="text-uppercase">Market Overview</p>
-          <h2 id="overview-title">Latest market snapshot</h2>
-          <p class="text-muted">Market values are retrieved through EconomicLab's secure provider proxy. Provider timestamps indicate the latest available values; prices may be delayed.</p>
-        </div>
-
-        <div class="market-grid" id="live-market-grid">
-          <article class="market-panel" data-id="EURUSD"></article>
-          <article class="market-panel" data-id="USDJPY"></article>
-          <article class="market-panel" data-id="USDZAR"></article>
-          <article class="market-panel" data-id="XAUUSD"></article>
-          <article class="market-panel" data-id="USOIL"></article>
-          <article class="market-panel" data-id="USDIndex"></article>
-          <article class="market-panel" data-id="BTCUSD"></article>
-        </div>
-
-        <p class="text-muted" id="market-disclosure">Market data provided via EconomicLab. Provider timestamps indicate the latest available values; prices may be delayed.</p>
-
-        <script src="assets/js/market-data.js" defer></script>
-      </section>
-
-      <section class="container section" aria-labelledby="us-markets-title">
-        <div class="section__heading">
-          <p class="text-uppercase">US Markets</p>
-          <h2 id="us-markets-title">Major U.S. benchmarks</h2>
-        </div>
-
-        <div class="table-shell">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Index</th>
-                <th scope="col">Symbol</th>
-                <th scope="col">Price</th>
-                <th scope="col">Change</th>
-                <th scope="col">Change %</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colspan="5">Live U.S. market data will appear here when the provider responds successfully.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="container section" aria-labelledby="global-markets-title">
-        <div class="section__heading">
-          <p class="text-uppercase">Global Markets</p>
-          <h2 id="global-markets-title">Regional market snapshots</h2>
-        </div>
-
-        <div class="global-markets__grid">
-          <article class="card">
-            <p class="card__eyebrow">Europe</p>
-            <p class="text-muted">Live regional market data is unavailable until the provider responds successfully.</p>
-          </article>
-
-          <article class="card">
-            <p class="card__eyebrow">Asia</p>
-            <p class="text-muted">Live regional market data is unavailable until the provider responds successfully.</p>
-          </article>
-
-          <article class="card">
-            <p class="card__eyebrow">Africa</p>
-            <p class="text-muted">Live regional market data is unavailable until the provider responds successfully.</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="container section" aria-labelledby="currencies-title">
-        <div class="section__heading">
-          <p class="text-uppercase">Currencies</p>
-          <h2 id="currencies-title">FX crosses and major pairs</h2>
-        </div>
-
-        <div class="table-shell">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Pair</th>
-                <th scope="col">Rate</th>
-                <th scope="col">Change</th>
-                <th scope="col">Change %</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colspan="4">Live FX data will appear here once the market feed is available.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="container section" aria-labelledby="commodities-title">
-        <div class="section__heading">
-          <p class="text-uppercase">Commodities</p>
-          <h2 id="commodities-title">Energy and precious metals</h2>
-        </div>
-
-        <div class="market-overview__grid">
-          <article class="market-card">
-            <div class="market-card__top">
-              <span class="market-card__name">Gold</span>
-            </div>
-            <p class="market-card__price">N/A</p>
-            <p class="market-card__meta">Live commodity data unavailable</p>
-          </article>
-
-          <article class="market-card">
-            <div class="market-card__top">
-              <span class="market-card__name">Silver</span>
-            </div>
-            <p class="market-card__price">N/A</p>
-            <p class="market-card__meta">Live commodity data unavailable</p>
-          </article>
-
-          <article class="market-card">
-            <div class="market-card__top">
-              <span class="market-card__name">Brent Crude</span>
-            </div>
-            <p class="market-card__price">N/A</p>
-            <p class="market-card__meta">Live commodity data unavailable</p>
-          </article>
-
-          <article class="market-card">
-            <div class="market-card__top">
-              <span class="market-card__name">WTI Crude</span>
-            </div>
-            <p class="market-card__price">N/A</p>
-            <p class="market-card__meta">Live commodity data unavailable</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="container section" aria-labelledby="crypto-title">
-        <div class="section__heading">
-          <p class="text-uppercase">Crypto</p>
-          <h2 id="crypto-title">Digital asset overview</h2>
-        </div>
-
-        <div class="market-overview__grid">
-          <article class="market-card">
-            <div class="market-card__top">
-              <span class="market-card__name">Bitcoin</span>
-            </div>
-            <p class="market-card__price">N/A</p>
-            <p class="market-card__meta">Live crypto data unavailable</p>
-          </article>
-
-          <article class="market-card">
-            <div class="market-card__top">
-              <span class="market-card__name">Ethereum</span>
-            </div>
-            <p class="market-card__price">N/A</p>
-            <p class="market-card__meta">Live crypto data unavailable</p>
-          </article>
-
-          <article class="market-card">
-            <div class="market-card__top">
-              <span class="market-card__name">Solana</span>
-            </div>
-            <p class="market-card__price">N/A</p>
-            <p class="market-card__meta">Live crypto data unavailable</p>
-          </article>
-
-          <article class="market-card">
-            <div class="market-card__top">
-              <span class="market-card__name">XRP</span>
-            </div>
-            <p class="market-card__price">N/A</p>
-            <p class="market-card__meta">Live crypto data unavailable</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="container section" aria-labelledby="disclaimer-title">
-        <div class="card card--elevated">
-          <p class="card__eyebrow">Status</p>
-          <h2 id="disclaimer-title">Live market data status</h2>
-          <p class="lead">
-            This page displays only provider-fed market values. When provider data is unavailable, it shows an honest unavailable state instead of sample values.
-          </p>
-        </div>
-      </section>
     </main>
-    <footer class="footer">
-            <div class="container footer__grid footer__desktop">
-        <div class="footer__row footer__row--branding">
-          <div class="footer__brand-section">
-            <a class="site-nav__brand" href="/" aria-label="EconomicLab home">
-              <img class="logo logo-light" src="assets/images/ExMarkets Black Transparent Logo.png" alt="EconomicLab" />
-              <img class="logo logo-dark" src="assets/images/ExMarkets White Transparent logo.png" alt="EconomicLab" />
-              <span class="sr-only">EconomicLab</span>
-            </a>
-            <div class="text-muted footer__description">
-              <p>This Legal & Compliance Notice governs the use of the EconomicLab website and its associated services, content and digital platforms.</p>
-              <p>EconomicLab is a financial markets research and insights platform providing market information, economic data, financial-market research, analysis, commentary and educational content relating to global financial markets.</p>
-              <p>The information published by EconomicLab is provided for general informational and educational purposes only and should not be construed as financial, investment, legal, tax or other professional advice.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="footer__row footer__row--sections">
-          <div class="footer__column">
-            <h3 class="h3 footer__heading">COMPANY</h3>
-            <ul class="footer__links">
-              <li><a href="/about/">Who we are</a></li>
-              <li><a href="/blog">Blog</a></li>
-              <li><a href="/contact">Help Center</a></li>
-              <li><a href="/contact">Careers</a></li>
-            </ul>
-          </div>
-
-          <div class="footer__column">
-            <h3 class="h3 footer__heading">CALENDARS</h3>
-            <ul class="footer__links">
-              <li><a href="/data/calendars/economics/">Economics</a></li>
-              <li><a href="/data/calendars/earnings/">Earnings</a></li>
-              <li><a href="/data/calendars/dividends/">Dividends</a></li>
-              <li><a href="/data/calendars/ipos/">IPOs</a></li>
-            </ul>
-          </div>
-
-          <div class="footer__column">
-            <h3 class="h3 footer__heading">COMMUNITY</h3>
-            <ul class="footer__links">
-              <li>Social network</li>
-              <li>Refer a friend</li>
-            </ul>
-          </div>
-
-          <div class="footer__column">
-            <h3 class="h3 footer__heading">GROWTH OPPORTUNITIES</h3>
-            <ul class="footer__links">
-              <li><a href="/contact">Advertising</a></li>
-              <li><a href="/contact">Partner program</a></li>
-              <li><a href="/contact">Education program</a></li>
-            </ul>
-          </div>
-
-          <div class="footer__column">
-            <h3 class="h3 footer__heading">SUBSCRIPTION</h3>
-            <ul class="footer__links">
-              <li><a href="/subscription/pricing/">Pricing</a></li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="footer__row footer__row--bottom">
-          <div class="footer__column">
-            <h3 class="h3 footer__heading">BIGGEST MARKET MOVERS</h3>
-            <ul class="footer__links">
-              <li>Federal Reserve (Fed) interest-rate decisions</li>
-              <li>US CPI / Inflation</li>
-              <li>US Nonfarm Payrolls (NFP)</li>
-              <li>US PCE Inflation</li>
-              <li>US GDP</li>
-              <li>ECB</li>
-              <li>BoE</li>
-              <li>BoJ</li>
-              <li>SARB interest-rate decisions</li>
-            </ul>
-          </div>
-
-          <div class="footer__column">
-            <h3 class="h3 footer__heading">TRADING</h3>
-            <ul class="footer__links">
-              <li><a href="/markets/overview/">Overview</a></li>
-              <li><a href="/markets/brokers/">Brokers</a></li>
-              <li><a href="/markets/broker-comparison/">Brokers comparison</a></li>
-            </ul>
-          </div>
-
-          <div class="footer__column">
-            <h3 class="h3 footer__heading">POLICIES &amp; SECURITY</h3>
-            <ul class="footer__links">
-              <li><a href="/about/terms-of-use/">Terms of Use</a></li>
-              <li><a href="/about/disclaimer/">Disclaimer</a></li>
-              <li><a href="/about/privacy-policy/">Privacy Policy</a></li>
-              <li><a href="/about/cookies-policy/">Cookies Policy</a></li>
-            </ul>
-          </div>
-
-          <div class="footer__column footer__column--empty" aria-hidden="true"></div>
-          <div class="footer__column footer__column--empty" aria-hidden="true"></div>
-        </div>
-      
-        <div class="footer__row footer__row--copyright">
-          <div class="footer__column footer__column--copyright">
-            <p class="footer__copyright-text">&copy; 2026 EconomicLab Group.</p>
-          </div>
-        </div>
-      </div>
-
-<div class="footer__mobile">
-        <div class="footer__mobile-brand">
-          <a class="site-nav__brand" href="/" aria-label="EconomicLab home">
-            <img class="logo logo-light" src="assets/images/ExMarkets Black Transparent Logo.png" alt="EconomicLab" />
-            <img class="logo logo-dark" src="assets/images/ExMarkets White Transparent logo.png" alt="EconomicLab" />
-            <span class="sr-only">EconomicLab</span>
-          </a>
-          <div class="text-muted footer__description">
-            <p>This Legal & Compliance Notice governs the use of the EconomicLab website and its associated services, content and digital platforms.</p>
-            <p>EconomicLab is a financial markets research and insights platform providing market information, economic data, financial-market research, analysis, commentary and educational content relating to global financial markets.</p>
-            <p>The information published by EconomicLab is provided for general informational and educational purposes only and should not be construed as financial, investment, legal, tax or other professional advice.</p>
-          </div>
-        </div>
-
-        <div class="footer__accordion"><div class="footer__accordion-item">
-            <button class="footer__accordion-button" aria-expanded="false" aria-controls="footer-company">
-              <span>COMPANY</span>
-              <svg class="footer__chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 8 10 12 14 8"></polyline>
-              </svg>
-            </button>
-            <div class="footer__accordion-content" id="footer-company">
-              <ul class="footer__links footer__links--mobile">
-                <li><a href="/about/">Who we are</a></li>
-                <li><a href="/blog">Blog</a></li>
-                <li><a href="/contact">Help Center</a></li>
-                <li><a href="/contact">Careers</a></li>
-              </ul>
-            </div><div class="footer__accordion-item">
-            <button class="footer__accordion-button" aria-expanded="false" aria-controls="footer-community">
-              <span>COMMUNITY</span>
-              <svg class="footer__chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 8 10 12 14 8"></polyline>
-              </svg>
-            </button>
-            <div class="footer__accordion-content" id="footer-community">
-              <ul class="footer__links footer__links--mobile">
-                <li>Social network</li>
-                <li>Refer a friend</li>
-              </ul>
-            </div><div class="footer__accordion-item">
-            <button class="footer__accordion-button" aria-expanded="false" aria-controls="footer-subscription">
-              <span>SUBSCRIPTION</span>
-              <svg class="footer__chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 8 10 12 14 8"></polyline>
-              </svg>
-            </button>
-            <div class="footer__accordion-content" id="footer-subscription">
-              <ul class="footer__links footer__links--mobile">
-                <li><a href="/subscription/pricing/">Pricing</a></li>
-              </ul>
-            </div><div class="footer__accordion-item">
-            <button class="footer__accordion-button" aria-expanded="false" aria-controls="footer-growth">
-              <span>GROWTH OPPORTUNITIES</span>
-              <svg class="footer__chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 8 10 12 14 8"></polyline>
-              </svg>
-            </button>
-            <div class="footer__accordion-content" id="footer-growth">
-              <ul class="footer__links footer__links--mobile">
-                <li><a href="/contact">Advertising</a></li>
-                <li><a href="/contact">Partner program</a></li>
-                <li><a href="/contact">Education program</a></li>
-              </ul>
-            </div><div class="footer__accordion-item">
-            <button class="footer__accordion-button" aria-expanded="false" aria-controls="footer-calendars">
-              <span>CALENDARS</span>
-              <svg class="footer__chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 8 10 12 14 8"></polyline>
-              </svg>
-            </button>
-            <div class="footer__accordion-content" id="footer-calendars">
-              <ul class="footer__links footer__links--mobile">
-                <li><a href="/data/calendars/economics/">Economics</a></li>
-                <li><a href="/data/calendars/earnings/">Earnings</a></li>
-                <li><a href="/data/calendars/dividends/">Dividends</a></li>
-                <li><a href="/data/calendars/ipos/">IPOs</a></li>
-              </ul>
-            </div><div class="footer__accordion-item">
-            <button class="footer__accordion-button" aria-expanded="false" aria-controls="footer-movers">
-              <span>BIGGEST MARKET MOVERS</span>
-              <svg class="footer__chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 8 10 12 14 8"></polyline>
-              </svg>
-            </button>
-            <div class="footer__accordion-content" id="footer-movers">
-              <ul class="footer__links footer__links--mobile">
-                <li>Federal Reserve (Fed) interest-rate decisions</li>
-                <li>US CPI / Inflation</li>
-                <li>US Nonfarm Payrolls (NFP)</li>
-                <li>US PCE Inflation</li>
-                <li>US GDP</li>
-                <li>ECB</li>
-                <li>BoE</li>
-                <li>BoJ</li>
-                <li>SARB interest-rate decisions</li>
-              </ul>
-            </div><div class="footer__accordion-item">
-            <button class="footer__accordion-button" aria-expanded="false" aria-controls="footer-trading">
-              <span>TRADING</span>
-              <svg class="footer__chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 8 10 12 14 8"></polyline>
-              </svg>
-            </button>
-            <div class="footer__accordion-content" id="footer-trading">
-              <ul class="footer__links footer__links--mobile">
-                <li><a href="/markets/overview/">Overview</a></li>
-                <li><a href="/markets/brokers/">Brokers</a></li>
-                <li><a href="/markets/broker-comparison/">Brokers comparison</a></li>
-              </ul>
-            </div><div class="footer__accordion-item">
-            <button class="footer__accordion-button" aria-expanded="false" aria-controls="footer-policies">
-              <span>POLICIES & SECURITY</span>
-              <svg class="footer__chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 8 10 12 14 8"></polyline>
-              </svg>
-            </button>
-            <div class="footer__accordion-content" id="footer-policies">
-              <ul class="footer__links footer__links--mobile">
-                <li><a href="/about/terms-of-use/">Terms of Use</a></li>
-                <li><a href="/about/disclaimer/">Disclaimer</a></li>
-                <li><a href="/about/privacy-policy/">Privacy Policy</a></li>
-                <li><a href="/about/cookies-policy/">Cookies Policy</a></li>
-              </ul>
-            </div>
-        </div><p class="footer__copyright text-muted">© 2026 EconomicLab Group.</p>
-    </footer>
-
-    <script src="assets/js/main.js" defer></script>
+    <footer class="footer"></footer>
+    <script src="/assets/js/market-data.js" defer></script>
+    <script src="/assets/js/main.js" defer></script>
     <script src="/assets/js/footer.js" defer></script>
-</body>
+  </body>
 </html>

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <script src="/assets/js/theme-init.js"></script>
+    
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dividend Calendar | EconomicLab</title>
@@ -26,20 +26,16 @@
           <li class="has-submenu"><div class="site-nav__parent"><a class="site-nav__link" href="/data">Data</a><button class="site-nav__dropdown-btn" type="button" aria-expanded="false" aria-controls="submenu-resources" aria-label="Toggle Resources submenu">▾</button></div><ul class="submenu" id="submenu-resources"><li><a class="site-nav__link" href="/data/calendars/economics/">Economic Calendar</a></li><li><a class="site-nav__link" href="/data/calendars/earnings/">Earnings</a></li><li><a class="site-nav__link" href="/data/calendars/dividends/" aria-current="page">Dividends</a></li><li><a class="site-nav__link" href="/tradingview">Charts</a></li><li><a class="site-nav__link" href="/markets/broker-comparison/">Broker Comparison</a></li></ul></li>
           <li><a class="site-nav__link" href="/companies">Companies</a></li><li><a class="site-nav__link" href="/blog">Blog</a></li>
           <li class="has-submenu"><div class="site-nav__parent"><a class="site-nav__link" href="/about">About</a><button class="site-nav__dropdown-btn" type="button" aria-expanded="false" aria-controls="submenu-about" aria-label="Toggle About submenu">▾</button></div><ul class="submenu" id="submenu-about"><li><a class="site-nav__link" href="/about/">About EconomicLab</a></li><li><a class="site-nav__link" href="/contact">Contact</a></li></ul></li>
-          <li class="site-nav__mobile-divider"></li><li class="site-nav__mobile-utility"><button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button></li><li class="site-nav__mobile-utility"><a class="btn btn--primary btn--small" href="/#newsletter">Subscribe</a></li><li class="site-nav__mobile-utility"><button class="btn btn--ghost btn--small theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode"><span class="theme-toggle__icon" aria-hidden="true">☀</span></button></li>
+          <li class="site-nav__mobile-divider"></li><li class="site-nav__mobile-utility"><button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button></li><li class="site-nav__mobile-utility"><a class="btn btn--primary btn--small" href="/#newsletter">Subscribe</a></li><li class="site-nav__mobile-utility"></li>
         </ul>
-        <div class="site-nav__actions"><button class="btn btn--ghost btn--small theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode"><span class="theme-toggle__icon" aria-hidden="true">☀</span></button><button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button><a class="btn btn--primary btn--small" href="/#newsletter">Subscribe</a></div>
+        <div class="site-nav__actions"><button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button><a class="btn btn--primary btn--small" href="/#newsletter">Subscribe</a></div>
       </div>
     </header>
 
     <main id="content">
       <div class="container section"><a class="back-navigation" href="/data/calendars/">← Back to Calendars</a></div>
-      <section class="container section dividends-hero" aria-labelledby="dividends-title">
-        <div class="section__heading"><p class="text-uppercase">Dividends</p><h1 id="dividends-title">Dividend Calendar</h1><p class="lead">Track upcoming dividend payments, ex-dividend dates, record dates and dividend information for publicly traded companies.</p></div>
-        <p class="dividends-preview-note"><span class="dividends-status-dot" aria-hidden="true"></span> Preview dataset · Structured sample events for interface demonstration.</p>
-      </section>
-
       <section class="container section dividends-workspace" aria-labelledby="calendar-heading">
+        <p class="dividends-preview-note"><span class="dividends-status-dot" aria-hidden="true"></span> Preview dataset · Structured sample events for interface demonstration.</p>
         <div class="dividends-toolbar">
           <div class="dividends-filters" aria-label="Dividend calendar filters">
             <label>Search company or ticker<input id="dividend-search" type="search" placeholder="Search company or ticker" /></label>

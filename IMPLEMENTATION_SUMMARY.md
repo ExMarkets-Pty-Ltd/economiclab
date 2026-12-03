@@ -32,12 +32,11 @@ Successfully upgraded the hero market card from static EUR/USD to dynamic, real-
 - Canvas-based line chart rendering with:
   - Responsive sizing (includes device pixel ratio support)
   - Dynamic min/max scaling
-  - Smooth line drawing with gradient fill
+  - Line drawing with a translucent palette-based fill
   - Data point indicators
-  - Theme-aware colors (light/dark mode)
+  - Colors from the fixed public-site palette
 - Percentage change calculation and display
 - Loading and error state handling
-- Theme change detection with automatic chart redraw
 - Cross-browser compatibility (vanilla JavaScript)
 
 **API Endpoints (Priority Order):**
@@ -49,7 +48,7 @@ Successfully upgraded the hero market card from static EUR/USD to dynamic, real-
 - `fetchWithAlphaVantage()`: Fetches from open.er-api.com endpoint
 - `fetchFromExchangeRate()`: Fallback to exchangerate-api.com
 - `handlePriceUpdate()`: Updates internal state and UI
-- `redrawChart()`: Canvas chart rendering with theme colors
+- `redrawChart()`: Canvas chart rendering with the shared public-site palette
 - `resizeCanvas()`: Responsive sizing for different viewports
 
 **Configuration:**
@@ -64,9 +63,7 @@ Successfully upgraded the hero market card from static EUR/USD to dynamic, real-
   - Removed pseudo-element (`:before`) gradient overlay
   - Added proper canvas display properties
   - Responsive height and width
-  - Theme-specific background gradients:
-    - Dark theme: `linear-gradient(180deg, rgba(79, 140, 255, 0.18), rgba(15, 23, 42, 0.3))`
-    - Light theme: `linear-gradient(180deg, rgba(79, 140, 255, 0.08), rgba(200, 210, 240, 0.1))`
+  - Uses the single fixed-light palette from shared CSS tokens
 
 ---
 
@@ -109,13 +106,9 @@ User sees live AUD/USD data with chart
 - `chartData`: Array of recent prices (max 50 points)
 - `updateTimer`: Handle to recurring fetch interval
 
-**Theme Support:**
-- Listens for theme changes on document element (`data-theme` attribute)
-- Automatically redraws chart with new color scheme
-- Uses CSS custom properties for color values:
-  - `--color-bg`: Chart background
-  - `--color-primary`: Line and point colors
-  - `--color-text-muted`: Loading state text
+**Palette:**
+- Uses the public site's fixed Forex Factory-inspired light palette
+- Reads shared CSS custom properties for the chart background, line and loading-state text
 
 ---
 
@@ -193,11 +186,9 @@ All modern browsers with Canvas 2D API support are compatible.
 - [x] No layout overflow or clipping
 - [x] Canvas resizes appropriately
 
-✅ **Theme Tests**
-- [x] Chart visible in dark theme (default)
-- [x] Chart visible in light theme
-- [x] Colors appropriate for each theme
-- [x] Theme toggle functionality intact
+✅ **Palette Tests**
+- [x] Fixed Forex Factory-inspired palette renders consistently
+- [x] Palette remains legible across desktop and mobile layouts
 
 ✅ **Console**
 - [x] No JavaScript errors

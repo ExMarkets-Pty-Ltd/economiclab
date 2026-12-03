@@ -10,6 +10,192 @@
   conditions = {Host = ["exmarkets.co.za", "www.exmarkets.co.za"]}
 
 [[redirects]]
+  from = "/calendar"
+  to = "/data/calendars/economics/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/brokers/"
+  to = "/brokers"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/brokers"
+  to = "/brokers.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/broker-comparison/"
+  to = "/broker-comparison"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/broker-comparison"
+  to = "/brokers.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/brokers.html"
+  to = "/broker-comparison"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/economic-calendar.html"
+  to = "/calendar"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/data/calendars/economics"
+  to = "/calendar"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/data/calendars/economics/"
+  to = "/calendar"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/resources/calendars/economics"
+  to = "/calendar"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/resources/calendars/economics/"
+  to = "/calendar"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/markets/brokers"
+  to = "/brokers"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/markets/brokers/"
+  to = "/brokers"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/markets/broker-comparison"
+  to = "/broker-comparison"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/markets/broker-comparison/"
+  to = "/broker-comparison"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/markets/broker-comparison/index.html"
+  to = "/broker-comparison"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading/broker-comparison"
+  to = "/broker-comparison"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading/broker-comparison/"
+  to = "/broker-comparison"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading/brokers"
+  to = "/brokers"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading/brokers/"
+  to = "/brokers"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading"
+  to = "/markets"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading/"
+  to = "/markets"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading/*"
+  to = "/markets/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/resources"
+  to = "/data"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/resources/"
+  to = "/data"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/resources/*"
+  to = "/data/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/forums"
+  to = "/forums.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/trades"
+  to = "/trades.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/news"
+  to = "/news.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/analysis"
+  to = "/analysis.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/market-data"
+  to = "/markets.html"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/markets"
   to = "/markets.html"
   status = 200
@@ -65,8 +251,8 @@
 
 [[redirects]]
   from = "/blog"
-  to = "/blog.html"
-  status = 200
+  to = "/news"
+  status = 301
   force = true
 
 [[redirects]]
@@ -113,8 +299,8 @@
 
 [[redirects]]
   from = "/articles/article-template"
-  to = "/articles/article-template.html"
-  status = 200
+  to = "/analysis"
+  status = 301
   force = true
 
 [[redirects]]
@@ -164,6 +350,13 @@
   to = "/about/terms-of-use/index.html"
   status = 200
   force = true
+
+# Serve the reusable instrument template for direct links and refreshes.
+# Existing concrete /markets routes above are resolved first.
+[[redirects]]
+  from = "/markets/*"
+  to = "/instrument.html"
+  status = 200
 
 [dev]
   framework = "#static"

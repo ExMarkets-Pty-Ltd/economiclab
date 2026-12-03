@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Instrument | EconomicLab</title>
+    <meta name="description" content="Instrument overview and provider-backed market status from EconomicLab." />
+    <link rel="canonical" href="https://economiclab.co.za/markets/" />
+    <link rel="stylesheet" href="/assets/css/style.css" />
+  </head>
+  <body>
+    <header class="site-nav" role="banner"></header>
+    <main class="terminal-page" id="content">
+      <div class="site-container terminal-container">
+        <section class="instrument-summary" aria-label="Instrument quote summary">
+          <h1 class="instrument-summary__title" id="instrument-name">Loading instrument</h1>
+          <article class="terminal-panel instrument-price">
+            <div class="terminal-section-bar"><h2>Current price</h2><span id="instrument-status">Checking provider</span></div>
+            <strong id="instrument-price">-</strong>
+            <div class="instrument-change-row">
+              <span id="instrument-change">Change -</span>
+              <span id="instrument-change-percent">Change % -</span>
+            </div>
+            <p class="terminal-disclosure" id="instrument-timestamp">Provider timestamp unavailable</p>
+          </article>
+          <article class="terminal-panel instrument-detail-grid">
+            <div><span>Bid</span><strong id="instrument-bid">Unavailable</strong></div>
+            <div><span>Ask</span><strong id="instrument-ask">Unavailable</strong></div>
+            <div><span>Previous close</span><strong id="instrument-prev-close">-</strong></div>
+            <div><span>Feed</span><strong id="instrument-feed-status">Checking</strong></div>
+          </article>
+        </section>
+
+        <section class="terminal-panel instrument-chart" aria-labelledby="chart-heading">
+          <div class="terminal-section-bar">
+            <h2 id="chart-heading">Interactive chart</h2>
+            <span>TradingView chart · timeframes: 1D, 1W, 1M</span>
+          </div>
+          <div id="instrument-chart-container" class="instrument-chart__container">
+            <p class="terminal-disclosure">Chart loading…</p>
+          </div>
+        </section>
+
+        <div class="instrument-content-grid">
+          <section class="terminal-panel">
+            <div class="terminal-section-bar"><h2>Instrument overview</h2></div>
+            <p id="instrument-overview"></p>
+          </section>
+          <section class="terminal-panel">
+            <div class="terminal-section-bar"><h2>Related information</h2></div>
+            <ul class="terminal-link-list">
+              <li><a id="instrument-calendar-link" href="/calendar">Related economic events</a></li>
+              <li><a href="/news">Related financial news sources</a></li>
+              <li><a href="/analysis">Relevant market analysis</a></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer class="footer"></footer>
+    <script src="/assets/js/main.js" defer></script>
+    <script src="/assets/js/footer.js" defer></script>
+    <script src="/assets/js/instrument-detail.js" defer></script>
+  </body>
+</html>

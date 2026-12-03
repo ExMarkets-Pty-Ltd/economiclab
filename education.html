@@ -1,95 +1,85 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <script src="/assets/js/theme-init.js"></script>
+
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Education | EconomicLab</title>
-    <meta
-      name="description"
-      content="Explore EconomicLab learning resources about financial markets, economic indicators and market analysis."
-    />
-    <link rel="canonical" href="https://economiclab.co.za/education" />
+    <title>Financial Education | EconomicLab</title>
+    <meta name="description" content="Search EconomicLab learning resources about forex, economic indicators, central banks, analysis and risk management." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Education | EconomicLab" />
-    <meta
-      property="og:description"
-      content="Explore EconomicLab learning resources about financial markets, economic indicators and market analysis."
-    />
-    <meta property="og:url" content="https://economiclab.co.za/education" />
+    <meta property="og:title" content="Financial Education | EconomicLab" />
+    <meta property="og:description" content="Structured learning resources for financial markets." />
     <meta property="og:site_name" content="EconomicLab" />
+    <link rel="canonical" href="https://economiclab.co.za/education" />
     <link rel="stylesheet" href="/assets/css/style.css" />
-    <link rel="icon" href="/favicon.ico" sizes="any" />
   </head>
   <body>
     <header class="site-nav" role="banner"></header>
-
-    <main id="content">
-      <section class="container section" aria-labelledby="education-title">
-        <div class="section__heading">
-          <p class="text-uppercase">Education</p>
-          <h1 id="education-title">Learn how markets and economic data fit together</h1>
-          <p class="lead">
-            Explore EconomicLab resources for understanding financial markets, economic releases and the tools used to follow market developments.
-          </p>
-        </div>
-
-        <div class="grid grid--3">
-          <article class="card">
-            <p class="text-uppercase">Markets</p>
-            <h2 class="h3">Market overview</h2>
-            <p>Get familiar with the main asset classes and the factors that shape market activity.</p>
-            <a class="btn btn--secondary btn--small" href="/markets/overview/">Explore markets</a>
+    <main class="terminal-page" id="content">
+      <div class="site-container terminal-container">
+        <label class="sr-only" for="education-search">Search education resources</label>
+        <input class="terminal-search" id="education-search" type="search" data-education-search placeholder="Search topics and resources" />
+        <section class="terminal-card-grid" data-education-list style="margin-top:.85rem" aria-label="Education resources">
+          <article class="terminal-card" data-education-item data-search-terms="forex currency exchange markets">
+            <h2>Forex markets</h2>
+            <p>Review the main currency-market concepts and available pair coverage.</p>
+            <a class="terminal-inline-link" href="/markets/forex/">Explore forex <span aria-hidden="true">→</span></a>
           </article>
-
-          <article class="card">
-            <p class="text-uppercase">Economic data</p>
-            <h2 class="h3">Economic calendar</h2>
-            <p>Review scheduled economic releases and understand when new data is published.</p>
-            <a class="btn btn--secondary btn--small" href="/data/calendars/economics/">View the calendar</a>
+          <article class="terminal-card" data-education-item data-search-terms="technical analysis charts price action strategies">
+            <h2>Technical analysis &amp; charts</h2>
+            <p>Explore charting tools and educational material on market-analysis approaches.</p>
+            <a class="terminal-inline-link" href="/tradingview">Open charts <span aria-hidden="true">→</span></a>
           </article>
-
-          <article class="card">
-            <p class="text-uppercase">Research tools</p>
-            <h2 class="h3">Charts and data</h2>
-            <p>Use market charts and EconomicLab data pages to explore published market information.</p>
-            <a class="btn btn--secondary btn--small" href="/data">Explore data</a>
+          <article class="terminal-card" data-education-item data-search-terms="fundamental analysis economic indicators inflation gdp employment">
+            <h2>Fundamental analysis</h2>
+            <p>Find official macroeconomic indicators and source notes maintained by EconomicLab.</p>
+            <a class="terminal-inline-link" href="/economy">Explore economic data <span aria-hidden="true">→</span></a>
           </article>
-        </div>
-      </section>
-    </main>
-
-    <footer class="footer">
-      <div class="container footer__desktop">
-        <div class="footer__row footer__row--sections">
-          <div class="footer__column">
-            <h2 class="h3 footer__heading">Explore EconomicLab</h2>
-            <ul class="footer__links">
-              <li><a href="/markets">Markets</a></li>
-              <li><a href="/data">Data</a></li>
-              <li><a href="/education">Education</a></li>
-              <li><a href="/insights">Insights</a></li>
-            </ul>
-          </div>
-          <div class="footer__column">
-            <h2 class="h3 footer__heading">Policies</h2>
-            <ul class="footer__links">
-              <li><a href="/about/terms-of-use/">Terms of Use</a></li>
-              <li><a href="/about/disclaimer/">Disclaimer</a></li>
-              <li><a href="/about/privacy-policy/">Privacy Policy</a></li>
-              <li><a href="/about/cookies-policy/">Cookies Policy</a></li>
-            </ul>
-          </div>
-        </div>
-        <div class="footer__row footer__row--copyright">
-          <div class="footer__column footer__column--copyright">
-            <p class="footer__copyright-text">&copy; 2026 EconomicLab Group.</p>
-          </div>
-        </div>
+          <article class="terminal-card" data-education-item data-search-terms="risk management position sizing leverage exposure">
+            <h2>Risk management</h2>
+            <p>Read educational material about exposure, position sizing and trading risk.</p>
+            <a class="terminal-inline-link" href="/markets/risk-management/">Explore risk management <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="terminal-card" data-education-item data-search-terms="central banks interest rates fed ecb boe boj sarb">
+            <h2>Central banks &amp; interest rates</h2>
+            <p>Follow official policy sources and the sourced macro information available on the site.</p>
+            <a class="terminal-inline-link" href="/news">Open official source desks <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="terminal-card" data-education-item data-search-terms="commodities gold crude oil energy">
+            <h2>Commodities</h2>
+            <p>Review supported gold and crude-oil quotes when the provider returns data.</p>
+            <a class="terminal-inline-link" href="/markets">View market data <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="terminal-card" data-education-item data-search-terms="cryptocurrency digital assets bitcoin">
+            <h2>Digital assets</h2>
+            <p>Check whether a supported digital-asset quote is available from the provider.</p>
+            <a class="terminal-inline-link" href="/markets">View market data <span aria-hidden="true">→</span></a>
+          </article>
+        </section>
+        <p class="terminal-disclosure" data-education-empty hidden>No education resources match that search.</p>
+        <p class="terminal-disclosure">Educational material is general information, not investment or financial advice.</p>
       </div>
-    </footer>
-
+    </main>
+    <footer class="footer"></footer>
     <script src="/assets/js/main.js" defer></script>
     <script src="/assets/js/footer.js" defer></script>
-</body>
+    <script>
+      (function () {
+        var search = document.querySelector('[data-education-search]');
+        var items = Array.from(document.querySelectorAll('[data-education-item]'));
+        var empty = document.querySelector('[data-education-empty]');
+        if (!search || !items.length || !empty) return;
+        search.addEventListener('input', function () {
+          var query = search.value.trim().toLowerCase();
+          var visibleCount = 0;
+          items.forEach(function (item) {
+            var matches = (item.textContent + ' ' + item.dataset.searchTerms).toLowerCase().includes(query);
+            item.hidden = !matches;
+            if (matches) visibleCount += 1;
+          });
+          empty.hidden = visibleCount > 0;
+        });
+      })();
+    </script>
+  </body>
 </html>

@@ -1,23 +1,38 @@
 # EconomicLab Design System
 
-This document defines the EconomicLab visual language, components, and layout foundations. Use `style.css` as the central stylesheet for tokens, utilities, and component styles.
+This document defines the EconomicLab public site's visual language. Shared legacy components remain in `assets/css/style.css`; the financial-market layout, navigation and responsive terminal components are in `assets/css/terminal.css`.
 
 ## 1. Color Palette
 
-- `--color-bg`: #0b1324 — primary page background
-- `--color-surface`: #111f3d — main surface backgrounds
-- `--color-surface-alt`: #15233e — secondary panels
-- `--color-panel`: #172443 — accent panel surface
-- `--color-text`: #e8eef7 — primary text
-- `--color-muted`: #8ba3c8 — secondary text and disabled states
-- `--color-border`: rgba(255, 255, 255, 0.08) — subtle borders
-- `--color-primary`: #4f8cff — brand primary action
-- `--color-primary-2`: #2faaff — accent gradient
-- `--color-accent`: #16d9e3 — highlight and interactive accent
-- `--color-success`: #4ade80 — success states
-- `--color-warning`: #fbbf24 — warning states
-- `--color-danger`: #fb7185 — danger states
-- `--color-info`: #7c93ff — info and neutral highlights
+The fixed light palette is sampled from Forex Factory's public interface and uses compact blue navigation, pale grey-blue page backgrounds, white table surfaces, and restrained market-movement colors.
+
+- Page background: `#CCD3D8`
+- Main surface: `#F4F6F9`
+- Header shell: `#E6E8ED`
+- Navigation: `#37548A`
+- Navigation gradient end: `#304978`
+- Logo section gradient end: `#283E66`
+- Navigation text: `#DDE4EC`
+- Navigation tabs: `#5170AA`
+- Secondary navigation: `#314366`
+- Footer: `#4E5262`
+- Footer text: `#B2B4B8`
+- Primary text: `#000000`
+- Muted text: `#697C91`
+- Border and table grid: `#D5D9E2`
+- Links: `#0E5094`
+- Link hover: `#9A430F`
+- Selected navigation: `#39AD39`
+- Header trim and logo angle: `#39AD39`
+- Buttons: `#314366` (hover: `#425A88`)
+- Positive movement: `#009900`
+- Negative movement: `#CC0000`
+- High-impact events: `#FB0000`
+- Medium-impact events: `#F99837`
+- Low-impact events: `#F8E22D`
+- Font stack: `Verdana, Helvetica, sans-serif`
+
+The public website is fixed to a light theme. Do not add theme toggles, dark-mode selectors, or system-preference color switching.
 
 ## 2. Typography
 
@@ -26,13 +41,9 @@ This document defines the EconomicLab visual language, components, and layout fo
 - Mono: `var(--font-mono)`
 
 ### Text sizes
-- `--text-hero`: 3rem
-- `--text-large`: 2.25rem
-- `--text-heading`: 1.5rem
-- `--text-subtitle`: 1.125rem
-- `--text-body`: 1rem
-- `--text-small`: 0.875rem
-- `--text-caption`: 0.75rem
+- Use compact 0.75–0.9rem text for navigation, table values and market metadata.
+- Use 1–1.5rem for section headings and page titles.
+- Reserve larger display text for occasional editorial features, not market data.
 
 ### Typography principles
 - Use strong, clean headings for market sections.
@@ -52,29 +63,29 @@ This document defines the EconomicLab visual language, components, and layout fo
 - `--space-8`: 3rem
 - `--space-9`: 4rem
 
-Use the spacing scale consistently for padding, gaps, and margins. Prefer multiples of the same scale to preserve visual rhythm.
+Use the spacing scale consistently. Keep market tables and information panels compact, with enough separation to scan without creating large empty areas.
 
 ## 4. Grid System
 
-### Core classes
-- `.container` — centers content and limits width to `var(--max-content-width)`
-- `.grid` — base grid container with consistent gap
-- `.grid--1`, `.grid--2`, `.grid--3`, `.grid--4` — fixed column counts
-- `.grid--auto` — responsive auto-fit layout for cards and sections
+### Public-site classes
+- `.terminal-container` — centers content and limits its width.
+- `.terminal-home-grid` — desktop multi-column homepage layout.
+- `.terminal-columns` — responsive columns for section pages.
+- `.terminal-panel` and `.terminal-card` — compact information surfaces.
 
 ### Layout patterns
-- Use `.grid--auto` for dashboard cards and content panels.
-- Use `.row` for horizontal alignment and utility groups.
-- Use `.stack` and `.stack--tight` for vertical spacing between elements.
+- Prioritize readable information density over oversized hero sections.
+- Stack columns in a clear reading order on mobile.
+- Keep wide tables in horizontally scrollable wrappers on small screens.
 
 ## 5. Border Radius
 
-- `--radius-small`: 0.375rem
-- `--radius-medium`: 0.75rem
-- `--radius-large`: 1.25rem
+- `--radius-sm`: 0.15rem
+- `--radius-md`: 0.2rem
+- `--radius-lg`: 0.3rem
 - `--radius-pill`: 999px
 
-Use rounded corners for surfaces, cards, buttons, and badges.
+Use restrained, small-radius corners only where existing shared components require them. The terminal layout favors square edges, subtle borders and minimal shadow.
 
 ## 6. Shadows
 
@@ -106,23 +117,17 @@ Use subtle shadows for depth. Reserve heavier shadows for floating panels and ca
 
 ## 8. Cards
 
-### Card foundation
-- `.card` — base card surface
-- `.card--elevated` — stronger shadow
-- `.card--panel` — accent panel style
-- `.card__header` — card header container
-- `.card__title` — title text
-- `.card__meta` — supporting metadata
+### Public-site surfaces
+- `.terminal-panel` — bordered market-data or information panel.
+- `.terminal-card` — compact source, editorial or education item.
+- `.table-responsive` and `.table-shell` — scrollable table containers.
 
 ### Example markup
 
 ```html
-<article class="card card--panel">
-  <div class="card__header">
-    <h2 class="card__title">Market insight</h2>
-    <span class="card__meta">Updated 5 min ago</span>
-  </div>
-  <p>Top-level commentary and summary text live here.</p>
+<article class="terminal-panel">
+  <h2>Market insight</h2>
+  <p>Use attributed editorial content and show its publication date.</p>
 </article>
 ```
 
@@ -144,35 +149,31 @@ Icons are treated as compact interface indicators.
 ## 10. Navigation styles
 
 ### Navigation structure
-- `.nav` — global navigation wrapper
-- `.nav__brand` — brand or logo text
-- `.nav__links` — link group
-- `.nav__link` — individual link
-- `.nav__actions` — action buttons in the nav
+- `.site-nav` — sticky two-row masthead and navigation.
+- `.site-nav__brand` — EconomicLab wordmark.
+- `.site-nav__links` — primary public-site sections.
+- `.site-nav__actions` — search and account links.
+- `.site-nav__toggle` — compact-screen menu control.
 
 ### Example markup
 
 ```html
-<nav class="nav">
-  <div class="nav__brand">EconomicLab</div>
-  <ul class="nav__links">
-    <li><a href="#" class="nav__link">News</a></li>
-    <li><a href="#" class="nav__link">Markets</a></li>
-    <li><a href="#" class="nav__link">Insights</a></li>
+<nav class="site-nav">
+  <div class="site-nav__brand">EconomicLab</div>
+  <ul class="site-nav__links">
+    <li><a href="/news" class="site-nav__link">News</a></li>
+    <li><a href="/market-data" class="site-nav__link">Market Data</a></li>
+    <li><a href="/analysis" class="site-nav__link">Analysis</a></li>
   </ul>
-  <div class="nav__actions">
-    <button class="btn btn--ghost">Sign in</button>
-    <button class="btn btn--primary">Subscribe</button>
+  <div class="site-nav__actions">
+    <button class="btn" type="button">Search</button>
   </div>
 </nav>
 ```
 
 ## 11. Tables
 
-### Table classes
-- `.table` — base table layout
-- `.table--zebra` — alternate row shading
-- `.table__status` — badge-style status indicator
+Use semantic tables with compact rows and clear numeric alignment. `.terminal-table-wrap` keeps wide tables usable on mobile; do not imply bid/ask or other fields that the active data source does not provide.
 
 ### Example markup
 
@@ -197,9 +198,9 @@ Icons are treated as compact interface indicators.
 </table>
 ```
 
-## 12. Charts placeholders
+## 12. Charts and embeds
 
-Use chart placeholders for architecture planning and page layout before final visualizations are implemented.
+Use configured provider embeds for charts and market events; retain clear provider attribution and disclosure.
 
 ### Chart classes
 - `.chart-card` — placeholder container
@@ -227,7 +228,7 @@ Use chart placeholders for architecture planning and page layout before final vi
 
 ## 14. Implementation notes
 
-- The design language is built for a financial news experience with high contrast, crisp typography, and subtle depth.
+- The design language is a light-first financial-market terminal with high contrast, compact typography and restrained surfaces.
 - Use consistent spacing, color roles, and component classes across pages.
 - Keep interaction states visible through hover, focus, and active styles.
-- The style guide is intentionally neutral to adapt easily to text-heavy and data-driven layouts.
+- Keep EconomicLab branding distinct from the reference; do not copy its assets or imply missing data sources are connected.

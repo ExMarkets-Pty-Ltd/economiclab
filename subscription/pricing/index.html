@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <script src="/assets/js/theme-init.js"></script>
+    
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Pricing | EconomicLab</title>
@@ -22,18 +22,18 @@
       .pricing-hero .lead { max-width: 700px; }
       .pricing-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch; }
       .pricing-card { position: relative; display: flex; flex-direction: column; min-width: 0; padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-medium); background: var(--color-surface); box-shadow: var(--shadow-sm); }
-      .pricing-card--featured { border-color: #05EEFC; box-shadow: 0 14px 34px rgba(5, 238, 252, 0.14); transform: translateY(-8px); }
-      .pricing-card__badge { display: inline-block; align-self: flex-start; margin-bottom: var(--space-3); padding: 0.28rem 0.65rem; border: 1px solid #05EEFC; border-radius: var(--radius-pill); color: var(--color-text); font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: 0.1em; text-transform: uppercase; }
+      .pricing-card--featured { border-color: var(--color-accent); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1); }
+      .pricing-card__badge { display: inline-block; align-self: flex-start; margin-bottom: var(--space-3); padding: 0.28rem 0.65rem; border: 1px solid var(--color-primary); border-radius: var(--radius-pill); color: var(--color-text); font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: 0.1em; text-transform: uppercase; }
       .pricing-card h2 { margin-bottom: var(--space-3); font-size: clamp(1.25rem, 1.4vw, 1.65rem); }
       .pricing-card__price { min-height: 3.4rem; margin-bottom: var(--space-4); color: var(--color-text); font-size: clamp(1.55rem, 2vw, 2rem); font-weight: var(--weight-bold); line-height: 1.15; }
       .pricing-card__description { min-height: 7.2rem; margin-bottom: var(--space-4); font-size: var(--text-sm); }
       .pricing-card ul { display: grid; gap: 0.65rem; margin: 0 0 var(--space-6); padding: 0; list-style: none; }
       .pricing-card li { position: relative; padding-left: 1.25rem; color: var(--color-text-muted); font-size: var(--text-sm); line-height: 1.45; }
-      .pricing-card li::before { position: absolute; left: 0; color: #05EEFC; content: "✓"; font-weight: var(--weight-bold); }
+      .pricing-card li::before { position: absolute; left: 0; color: var(--color-primary); content: "✓"; font-weight: var(--weight-bold); }
       .pricing-card .btn { width: 100%; margin-top: auto; }
       .pricing-notes { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: var(--space-6); align-items: start; }
       .pricing-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-      .pricing-level { padding: var(--space-4); border-left: 2px solid #05EEFC; background: var(--color-surface); }
+      .pricing-level { padding: var(--space-4); border-left: 2px solid var(--color-primary); background: var(--color-surface); }
       .pricing-level h3 { margin-bottom: var(--space-2); font-size: var(--text-lg); }
       .pricing-level p { margin-bottom: 0; font-size: var(--text-sm); }
       .pricing-risk { padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-medium); background: var(--color-surface-alt); }
@@ -44,7 +44,7 @@
       .pricing-faq details:last-child { border-bottom: 1px solid var(--color-border); }
       .pricing-faq summary { padding: var(--space-4) 0; color: var(--color-text); cursor: pointer; font-weight: var(--weight-semibold); list-style: none; }
       .pricing-faq summary::-webkit-details-marker { display: none; }
-      .pricing-faq summary::after { float: right; color: #05EEFC; content: "+"; font-size: 1.3rem; }
+      .pricing-faq summary::after { float: right; color: var(--color-primary); content: "+"; font-size: 1.3rem; }
       .pricing-faq details[open] summary::after { content: "−"; }
       .pricing-faq details p { max-width: 75ch; padding: 0 2rem var(--space-4) 0; margin: 0; font-size: var(--text-sm); }
       @media (max-width: 1050px) { .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pricing-card--featured { transform: none; } }
@@ -65,14 +65,13 @@
           <li class="has-submenu"><div class="site-nav__parent"><a class="site-nav__link" href="/data">Data</a><button class="site-nav__dropdown-btn" type="button" aria-expanded="false" aria-controls="submenu-resources" aria-label="Toggle Resources submenu">▾</button></div><ul class="submenu" id="submenu-resources"><li><a class="site-nav__link" href="/data/calendars/economics/">Economic Calendar</a></li><li><a class="site-nav__link" href="/tradingview">Charts</a></li><li><a class="site-nav__link" href="/markets/broker-comparison/">Broker Comparison</a></li></ul></li>
           <li><a class="site-nav__link" href="/companies">Companies</a></li><li><a class="site-nav__link" href="/blog">Blog</a></li>
           <li class="has-submenu"><div class="site-nav__parent"><a class="site-nav__link" href="/about">About</a><button class="site-nav__dropdown-btn" type="button" aria-expanded="false" aria-controls="submenu-about" aria-label="Toggle About submenu">▾</button></div><ul class="submenu" id="submenu-about"><li><a class="site-nav__link" href="/about/">About EconomicLab</a></li><li><a class="site-nav__link" href="/contact">Contact</a></li></ul></li>
-          <li class="site-nav__mobile-divider"></li><li class="site-nav__mobile-utility"><button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button></li><li class="site-nav__mobile-utility"><a class="btn btn--primary btn--small" href="/#newsletter">Subscribe</a></li><li class="site-nav__mobile-utility"><button class="btn btn--ghost btn--small theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode"><span class="theme-toggle__icon" aria-hidden="true">☀</span></button></li>
+          <li class="site-nav__mobile-divider"></li><li class="site-nav__mobile-utility"><button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button></li><li class="site-nav__mobile-utility"><a class="btn btn--primary btn--small" href="/#newsletter">Subscribe</a></li><li class="site-nav__mobile-utility"></li>
         </ul>
-        <div class="site-nav__actions"><button class="btn btn--ghost btn--small theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode"><span class="theme-toggle__icon" aria-hidden="true">☀</span></button><button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button><a class="btn btn--primary btn--small" href="/#newsletter">Subscribe</a></div>
+        <div class="site-nav__actions"><button class="btn btn--ghost btn--small" type="button" aria-label="Search">⌕</button><a class="btn btn--primary btn--small" href="/#newsletter">Subscribe</a></div>
       </div>
     </header>
 
     <main id="content" class="pricing-page">
-      <section class="container pricing-hero" aria-labelledby="pricing-title"><div class="pricing-hero__inner"><p class="text-uppercase text-accent">Pricing</p><h1 id="pricing-title">Choose the market intelligence that fits your trading needs.</h1><p class="lead">Access market-event intelligence, XAUUSD analysis and financial-market research through flexible subscription options designed for traders and market participants.</p></div></section>
       <section class="container section" aria-labelledby="plans-title"><div class="section__heading"><p class="text-uppercase">Subscription plans</p><h2 id="plans-title">Coverage built around the events that move markets.</h2></div><div class="pricing-grid">
         <article class="pricing-card"><h2>FREE</h2><p class="pricing-card__price">R0</p><p class="pricing-card__description">Stay connected to the markets with access to selected EconomicLab market research, insights, educational content and general market information.</p><ul><li>Selected market insights</li><li>General market information</li><li>Selected economic-market content</li><li>Educational content</li><li>Access to publicly available EconomicLab research</li></ul><a class="btn btn--secondary" href="/#newsletter">GET STARTED</a></article>
         <article class="pricing-card pricing-card--featured"><span class="pricing-card__badge">Recommended</span><h2>NFP</h2><p class="pricing-card__price">R275 <small>/ MONTH</small></p><p class="pricing-card__description">Focused NFP event intelligence and XAUUSD market analysis for subscribers who want timely insight around one of the market's most important economic releases.</p><ul><li>NFP signal 5 minutes before the event</li><li>XAUUSD-focused NFP market analysis</li><li>XAUUSD analysis once per week</li><li>Subscriber access to relevant NFP market research</li><li>Access to designated subscriber content</li></ul><a class="btn btn--primary" href="/#newsletter">SUBSCRIBE</a></article>

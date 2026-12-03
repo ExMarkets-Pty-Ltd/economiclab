@@ -41,8 +41,8 @@
     { id: 'USDCAD', display: 'USD/CAD' },
     { id: 'USDZAR', display: 'USD/ZAR' },
     { id: 'XAUUSD', display: 'Gold' },
-    { id: 'USOIL', display: 'USOIL' },
-    { id: 'USDIndex', display: 'USDIndex' },
+    { id: 'USOIL', display: 'Crude Oil (WTI)' },
+    { id: 'USDIndex', display: 'US Dollar Index' },
     { id: 'BTCUSD', display: 'Bitcoin' }
   ];
 
@@ -86,7 +86,11 @@
   function createLoadingCard(container, display){
     container.innerHTML = '';
     var header = document.createElement('div'); header.className = 'market-panel__header';
-    var label = document.createElement('span'); label.className = 'market-panel__label'; label.textContent = display; header.appendChild(label);
+    var label = document.createElement('a'); label.className = 'market-panel__label'; label.textContent = display;
+    var id = container.getAttribute('data-id');
+    var route = getInstrumentRoute(id);
+    if (route) label.href = route;
+    header.appendChild(label);
     container.appendChild(header);
     var val = document.createElement('div'); val.className = 'market-panel__value'; val.textContent = '';
     container.appendChild(val);
@@ -96,7 +100,11 @@
   function createErrorCard(container, display){
     container.innerHTML = '';
     var header = document.createElement('div'); header.className = 'market-panel__header';
-    var label = document.createElement('span'); label.className = 'market-panel__label'; label.textContent = display; header.appendChild(label);
+    var label = document.createElement('a'); label.className = 'market-panel__label'; label.textContent = display;
+    var id = container.getAttribute('data-id');
+    var route = getInstrumentRoute(id);
+    if (route) label.href = route;
+    header.appendChild(label);
     container.appendChild(header);
     var meta = document.createElement('p'); meta.className = 'market-panel__meta'; meta.textContent = 'Market data temporarily unavailable'; container.appendChild(meta);
   }
@@ -104,7 +112,11 @@
   function renderMarketCard(container, market){
     container.innerHTML = '';
     var header = document.createElement('div'); header.className = 'market-panel__header';
-    var label = document.createElement('span'); label.className = 'market-panel__label'; label.textContent = market.name || market.symbol || '';
+    var config = MARKETS.find(function(item){ return item.id === (market.id || market.symbol); });
+    var label = document.createElement('a'); label.className = 'market-panel__label';
+    label.textContent = config ? config.display : (market.name || market.symbol || '');
+    var route = getInstrumentRoute(market.id || market.symbol);
+    if (route) label.href = route;
     header.appendChild(label);
 
     var symSpan = document.createElement('span'); symSpan.className = 'market-panel__symbol'; symSpan.textContent = (market.providerSymbol || market.symbol || '').replace(/:/g,' ');
@@ -203,6 +215,29 @@
     return String(value).toUpperCase().replace(/[^A-Z0-9]/g, '');
   }
 
+  function getInstrumentRoute(id){
+    var routes = {
+      EURUSD: '/markets/eurusd',
+      GBPUSD: '/markets/gbpusd',
+      AUDUSD: '/markets/audusd',
+      NZDUSD: '/markets/nzdusd',
+      USDJPY: '/markets/usdjpy',
+      USDCHF: '/markets/usdchf',
+      USDCAD: '/markets/usdcad',
+      USDZAR: '/markets/usdzar',
+      XAUUSD: '/markets/gold',
+      USOIL: '/markets/us-oil',
+      USDIndex: '/markets/us-dollar-index',
+      BTCUSD: '/markets/btcusd'
+    };
+    var normalized = String(id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (normalized === 'USDINDEX') normalized = 'USDIndex';
+    if (normalized === 'USOIL') normalized = 'USOIL';
+    if (normalized === 'XAUUSD') normalized = 'XAUUSD';
+    if (normalized === 'BTCUSD') normalized = 'BTCUSD';
+    return routes[normalized] || null;
+  }
+
   function isStaleMarketData(market){
     if (!market || !market.timestamp) return false;
     var timestamp = Date.parse(market.timestamp);
@@ -258,13 +293,25 @@
   function renderForexTable(map){
     var body = document.getElementById('forex-table-body');
     if (!body) return;
-    var ids = ['EURUSD','GBPUSD','AUDUSD','NZDUSD','USDJPY','USDCHF','USDCAD'];
+    var ids = body.dataset.marketTable === 'all'
+      ? SUPPORTED_IDS
+      : ['EURUSD','GBPUSD','AUDUSD','NZDUSD','USDJPY','USDCHF','USDCAD'];
     body.innerHTML = '';
 
     ids.forEach(function(id){
-      var market = map[id];
+      var market = map[normalizeMarketKey(id)];
+      var config = MARKETS.find(function(item){ return item.id === id; });
       var row = document.createElement('tr');
-      var pair = document.createElement('td'); pair.textContent = market ? market.name || id : id.replace(/USD$/, '/USD');
+      row.dataset.marketId = id;
+      row.dataset.assetClass = ['EURUSD','GBPUSD','AUDUSD','NZDUSD','USDJPY','USDCHF','USDCAD','USDZAR'].indexOf(id) >= 0
+        ? 'forex'
+        : (id === 'XAUUSD' || id === 'USOIL' ? 'commodities' : (id === 'BTCUSD' ? 'crypto' : 'indices'));
+      var pair = document.createElement('td');
+      var pairLink = document.createElement('a');
+      pairLink.textContent = config ? config.display : (market ? market.name || id : id);
+      var route = getInstrumentRoute(id);
+      pairLink.href = route || '/markets';
+      pair.appendChild(pairLink);
       var price = document.createElement('td');
       var hasPrice = market && market.price != null && isFinite(Number(market.price));
       price.textContent = hasPrice ? formatNumberForInstrument(id, market.price) : '-';
@@ -304,6 +351,27 @@
       row.appendChild(status);
       body.appendChild(row);
     });
+
+    var filter = document.querySelector('[data-market-filter]');
+    var categoryFilter = document.querySelector('[data-market-category]');
+    function applyMarketFilters() {
+      var query = filter ? filter.value.trim().toLowerCase() : '';
+      var selectedCategory = categoryFilter ? categoryFilter.value : 'all';
+      body.querySelectorAll('tr[data-market-id]').forEach(function(row) {
+        var matchesQuery = row.textContent.toLowerCase().includes(query);
+        var matchesCategory = selectedCategory === 'all' || row.dataset.assetClass === selectedCategory;
+        row.hidden = !matchesQuery || !matchesCategory;
+      });
+    }
+    if (filter && !filter.dataset.bound) {
+      filter.dataset.bound = 'true';
+      filter.addEventListener('input', applyMarketFilters);
+    }
+    if (categoryFilter && !categoryFilter.dataset.bound) {
+      categoryFilter.dataset.bound = 'true';
+      categoryFilter.addEventListener('change', applyMarketFilters);
+    }
+    if (filter || categoryFilter) applyMarketFilters();
   }
 
   function renderMarketStatus(map){
@@ -317,7 +385,7 @@
     Object.keys(categories).forEach(function(sectionId){
       var element = document.getElementById(sectionId);
       if (!element) return;
-      var markets = categories[sectionId].map(function(id){ return map[id]; }).filter(function(m){
+      var markets = categories[sectionId].map(function(id){ return map[normalizeMarketKey(id)]; }).filter(function(m){
         return m && m.price != null && isFinite(Number(m.price));
       });
       if (!markets.length){
@@ -366,6 +434,14 @@
         var li = document.createElement('li');
         var label = document.createElement('strong');
         label.textContent = m.name || m.symbol || '';
+        var route = getInstrumentRoute(m.id || m.symbol);
+        if (route){
+          var labelLink = document.createElement('a');
+          labelLink.href = route;
+          labelLink.textContent = label.textContent;
+          label.replaceWith(labelLink);
+          label = labelLink;
+        }
         var value = document.createElement('span');
         var sign = m.changePercent > 0 ? '+' : (m.changePercent < 0 ? '−' : '');
         value.textContent = sign + Math.abs(m.changePercent).toFixed(2) + '%';

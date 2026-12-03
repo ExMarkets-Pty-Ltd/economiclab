@@ -138,7 +138,7 @@
 
 .fed-bias-scale i {
   height: 2px;
-  background: linear-gradient(90deg, var(--color-accent), var(--color-border), var(--color-accent));
+  background: var(--color-border);
 }
 
 .fed-reference-grid {

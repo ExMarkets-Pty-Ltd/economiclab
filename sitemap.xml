@@ -13,10 +13,10 @@
     <loc>https://economiclab.co.za/calendar</loc>
   </url>
   <url>
-    <loc>https://economiclab.co.za/brokers</loc>
+    <loc>https://economiclab.co.za/brokers/</loc>
   </url>
   <url>
-    <loc>https://economiclab.co.za/broker-comparison</loc>
+    <loc>https://economiclab.co.za/brokers/broker-comparison/</loc>
   </url>
   <url>
     <loc>https://economiclab.co.za/news</loc>

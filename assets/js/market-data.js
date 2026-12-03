@@ -51,6 +51,7 @@
 
   var grid = document.getElementById('live-market-grid');
   var disclosure = document.getElementById('market-disclosure');
+  var requestedIds = SUPPORTED_IDS.slice();
   var lastSuccessfulFetchAt = null;
   var refreshTimer = null;
   var backoffMultiplier = 1;
@@ -252,7 +253,7 @@
       var key = normalizeMarketKey((m && (m.id || m.symbol)) || '');
       if (key) map[key] = m;
     });
-    var missingIds = SUPPORTED_IDS.filter(function(id){
+    var missingIds = requestedIds.filter(function(id){
       var market = map[normalizeMarketKey(id)];
       return !market || market.price == null || !isFinite(Number(market.price));
     });
@@ -294,7 +295,7 @@
     var body = document.getElementById('forex-table-body');
     if (!body) return;
     var ids = body.dataset.marketTable === 'all'
-      ? SUPPORTED_IDS
+      ? requestedIds
       : ['EURUSD','GBPUSD','AUDUSD','NZDUSD','USDJPY','USDCHF','USDCAD'];
     body.innerHTML = '';
 
@@ -489,8 +490,8 @@
 
     if (!lastSuccessfulFetchAt) renderAllLoading();
 
-    var ids = (Array.isArray(SUPPORTED_IDS) && SUPPORTED_IDS.length)
-      ? SUPPORTED_IDS
+    var ids = (Array.isArray(requestedIds) && requestedIds.length)
+      ? requestedIds
       : MARKETS.map(function(m){ return m.id; });
     var batches = [];
     for (var i = 0; i < ids.length; i += PROVIDER_SYMBOL_BATCH_SIZE){
@@ -542,6 +543,28 @@
   }
 
   function init(){
+    var configuredSymbols = grid.dataset.marketSymbols;
+    if (configuredSymbols){
+      var supportedByKey = {};
+      SUPPORTED_IDS.forEach(function(id){
+        supportedByKey[normalizeMarketKey(id)] = id;
+      });
+      var requestedKeys = configuredSymbols.split(',').map(function(id){
+        return normalizeMarketKey(id);
+      }).filter(Boolean);
+      var unsupportedKeys = requestedKeys.filter(function(key){
+        return !supportedByKey[key];
+      });
+      if (unsupportedKeys.length){
+        console.error('market-data: unsupported configured market symbols', unsupportedKeys);
+      }
+      requestedIds = requestedKeys.filter(function(key, index){
+        return supportedByKey[key] && requestedKeys.indexOf(key) === index;
+      }).map(function(key){
+        return supportedByKey[key];
+      });
+    }
+
     // Initialize UI
     var panels = grid.querySelectorAll('.market-panel');
     panels.forEach(function(p){
@@ -549,6 +572,12 @@
       var cfg = MARKETS.find(function(m){ return m.id === id; });
       createLoadingCard(p, cfg ? cfg.display : id);
     });
+
+    if (!requestedIds.length){
+      console.error('market-data: no supported market symbols are configured');
+      renderAllErrors();
+      return;
+    }
 
     // Fetch immediately
     fetchAndRender();

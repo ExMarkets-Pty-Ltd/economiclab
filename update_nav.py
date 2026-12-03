@@ -26,7 +26,7 @@ old_section = '''          <li class="has-submenu">
             <ul class="submenu" id="submenu-resources">
               <li><a class="site-nav__link" href="/data/calendars/economics/">Economic Calendar</a></li>
               <li><a class="site-nav__link" href="tradingview.html">Charts</a></li>
-              <li><a class="site-nav__link" href="/markets/broker-comparison/">Broker Comparison</a></li>
+              <li><a class="site-nav__link" href="/brokers/broker-comparison/">Broker Comparison</a></li>
             </ul>
           </li>
           <li><a class="site-nav__link" href="companies.html">Companies</a></li>
@@ -54,8 +54,8 @@ new_section = '''          <li class="has-submenu">
               <li><a class="site-nav__link" href="/markets/indices/">Indices</a></li>
               <li><a class="site-nav__link" href="/markets/stocks/">Stocks</a></li>
               <li><a class="site-nav__link" href="/markets/cryptocurrencies/">Cryptocurrencies</a></li>
-              <li><a class="site-nav__link" href="/markets/brokers/">Brokers</a></li>
-              <li><a class="site-nav__link" href="/markets/broker-comparison/">Broker Comparison</a></li>
+              <li><a class="site-nav__link" href="/brokers/">Brokers</a></li>
+              <li><a class="site-nav__link" href="/brokers/broker-comparison/">Broker Comparison</a></li>
               <li><a class="site-nav__link" href="/markets/platforms/">Platforms</a></li>
               <li><a class="site-nav__link" href="/markets/strategies/">Strategies</a></li>
               <li><a class="site-nav__link" href="/markets/risk-management/">Risk Management</a></li>
@@ -69,7 +69,7 @@ new_section = '''          <li class="has-submenu">
             <ul class="submenu" id="submenu-resources">
               <li><a class="site-nav__link" href="/data/calendars/economics/">Economic Calendar</a></li>
               <li><a class="site-nav__link" href="tradingview.html">Charts</a></li>
-              <li><a class="site-nav__link" href="/markets/broker-comparison/">Broker Comparison</a></li>
+              <li><a class="site-nav__link" href="/brokers/broker-comparison/">Broker Comparison</a></li>
             </ul>
           </li>
           <li><a class="site-nav__link" href="/">Solutions</a></li>

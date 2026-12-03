@@ -18,7 +18,7 @@
     { label: 'News', href: '/news', aliases: ['/blog', '/insights'] },
     { label: 'Calendar', href: '/calendar', aliases: ['/data/calendars/economics', '/economic-calendar.html'] },
     { label: 'Market', href: '/markets', aliases: ['/market-data'] },
-    { label: 'Brokers', href: '/brokers' },
+    { label: 'Brokers', href: '/brokers/', aliases: ['/brokers'] },
     { label: 'Analysis', href: '/analysis' },
     { label: 'Education', href: '/education' },
     { label: 'Economic data', href: '/data' },
@@ -132,8 +132,9 @@
       });
       const isMarketSection = item.href === '/markets' &&
         (currentPath === '/markets' || currentPath.startsWith('/markets/'));
-      if (isMarketSection || currentPath === item.href || aliases.includes(currentPath) ||
-          (item.href !== '/' && currentPath.startsWith(item.href + '/'))) {
+      const destinationPath = item.href.replace(/\/+$/, '') || '/';
+      if (isMarketSection || currentPath === destinationPath || aliases.includes(currentPath) ||
+          (destinationPath !== '/' && currentPath.startsWith(destinationPath + '/'))) {
         link.setAttribute('aria-current', 'page');
       }
     });
@@ -164,6 +165,11 @@
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && header.classList.contains('is-menu-open')) closeDrawer();
     });
+  }
+
+  const pageMain = document.querySelector('main');
+  if (pageMain) {
+    pageMain.classList.add('terminal-page');
   }
 
   renderNavigation();

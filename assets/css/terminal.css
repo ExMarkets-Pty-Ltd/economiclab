@@ -2323,3 +2323,11 @@ body {
   width: 100%;
   max-width: none;
 }
+
+.site-nav + .terminal-page {
+  margin-top: 10px;
+}
+
+.live-session-tape + .terminal-page {
+  margin-top: 0;
+}

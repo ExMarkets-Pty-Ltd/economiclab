@@ -220,6 +220,14 @@
         '</dl>' +
       '</article>';
     }).join('');
+    const widgetRows = SESSION_CONFIG.map(function (session, index) {
+      return '<div class="broker-session-widget__row" data-session-widget="' + index + '">' +
+        '<span class="broker-session-widget__dot" aria-hidden="true"></span>' +
+        '<strong>' + session.name + '</strong>' +
+        '<span class="broker-session-widget__status" data-session-widget-status>CLOSED</span>' +
+        '<time data-session-widget-time>--:--:--</time>' +
+      '</div>';
+    }).join('');
     return {
       tape: '<div class="live-session-tape" aria-label="Live trading sessions">' +
         '<div class="site-container live-session-tape__track" role="list">' + tapeSessions + '</div>' +
@@ -232,7 +240,8 @@
             '<div class="live-sessions-grid">' + cards + '</div>' +
           '</div>' +
         '</div>' +
-      '</section>'
+      '</section>',
+      widget: '<div class="broker-session-widget" role="list">' + widgetRows + '</div>'
     };
   }
 
@@ -263,10 +272,16 @@
     function update() {
       try {
         const now = new Date();
+        const sessionWidget = document.querySelector('[data-live-session-widget]');
+        if (sessionWidget && !sessionWidget.dataset.sessionsMounted) {
+          sessionWidget.innerHTML = markup.widget;
+          sessionWidget.dataset.sessionsMounted = 'true';
+        }
         SESSION_CONFIG.forEach(function (session, index) {
           const state = getSessionState(session, now);
           const tapeItem = document.querySelector('[data-session-tape="' + index + '"]');
           const card = document.querySelector('[data-session-card="' + index + '"]');
+          const widgetRow = document.querySelector('[data-session-widget="' + index + '"]');
           const open = state.status !== 'CLOSED';
           tapeItem.dataset.status = open ? 'open' : 'closed';
           tapeItem.querySelector('[data-session-tape-status]').textContent = open ? 'OPEN' : 'CLOSED';
@@ -274,14 +289,23 @@
           tapeTime.textContent = state.localTime;
           tapeTime.dateTime = now.toISOString();
 
-          if (!card) return;
-          card.dataset.status = state.status.toLowerCase().replace(/\s+/g, '-');
-          card.querySelector('[data-session-status]').textContent = state.status;
-          const clock = card.querySelector('[data-session-clock]');
-          clock.textContent = state.localTime;
-          clock.dateTime = now.toISOString();
-          card.querySelector('[data-session-countdown-label]').textContent = state.countdownLabel;
-          card.querySelector('[data-session-countdown]').textContent = state.countdown;
+          if (widgetRow) {
+            widgetRow.dataset.status = open ? 'open' : 'closed';
+            widgetRow.querySelector('[data-session-widget-status]').textContent = open ? 'OPEN' : 'CLOSED';
+            const widgetTime = widgetRow.querySelector('[data-session-widget-time]');
+            widgetTime.textContent = state.localTime;
+            widgetTime.dateTime = now.toISOString();
+          }
+
+          if (card) {
+            card.dataset.status = state.status.toLowerCase().replace(/\s+/g, '-');
+            card.querySelector('[data-session-status]').textContent = state.status;
+            const clock = card.querySelector('[data-session-clock]');
+            clock.textContent = state.localTime;
+            clock.dateTime = now.toISOString();
+            card.querySelector('[data-session-countdown-label]').textContent = state.countdownLabel;
+            card.querySelector('[data-session-countdown]').textContent = state.countdown;
+          }
         });
       } catch (error) {
         console.error('Unable to update live trading sessions', error);

@@ -1,0 +1,603 @@
+.broker-page-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(245px, 1fr);
+  align-items: start;
+  gap: 0.85rem;
+  width: min(100% - 2rem, var(--site-content-width, 1265px));
+  margin: 0 auto;
+  padding-bottom: 1.5rem;
+}
+
+.broker-page-main,
+.broker-sidebar {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+}
+
+.broker-page-main > [data-broker-page-content] {
+  min-width: 0;
+}
+
+.broker-page-heading h1 {
+  margin: 0;
+  color: var(--terminal-text);
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+
+.broker-page-heading p {
+  margin: 0.4rem 0 0;
+  color: var(--terminal-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.broker-tools,
+.broker-listing,
+.broker-selector,
+.broker-comparison,
+.broker-disclosure {
+  min-width: 0;
+}
+
+.broker-filter-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1.2fr) minmax(130px, 0.9fr) auto;
+  align-items: end;
+  gap: 0.55rem;
+}
+
+.broker-filter-grid label,
+.broker-selector > label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--terminal-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.broker-filter-grid input,
+.broker-filter-grid select,
+.broker-selector input,
+.broker-selector select {
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0.35rem 0.45rem;
+  color: var(--terminal-text);
+  background: var(--terminal-bg);
+  border: 1px solid var(--terminal-border);
+  border-radius: 0;
+  font: inherit;
+  font-size: 0.72rem;
+}
+
+.broker-button {
+  min-height: 2rem;
+  padding: 0.35rem 0.65rem;
+  color: #fff;
+  background: var(--color-button, #314366);
+  border: 1px solid var(--color-button, #314366);
+  border-radius: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.broker-button:hover:not(:disabled) {
+  background: var(--color-button-hover, #425a88);
+}
+
+.broker-button:focus-visible,
+.broker-filter-grid input:focus-visible,
+.broker-filter-grid select:focus-visible,
+.broker-selector input:focus-visible,
+.broker-selector select:focus-visible,
+.broker-data-table a:focus-visible,
+.broker-resource-list a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.broker-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.broker-button--secondary {
+  color: var(--terminal-text);
+  background: var(--terminal-bg);
+  border-color: var(--terminal-border);
+}
+
+.broker-button--secondary:hover:not(:disabled) {
+  color: var(--terminal-text);
+  background: var(--terminal-surface);
+}
+
+.broker-button--small {
+  min-height: 1.65rem;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.64rem;
+}
+
+.broker-filter-note,
+.broker-data-notice,
+.broker-disclosure p {
+  margin: 0.5rem 0 0;
+  color: var(--terminal-muted);
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.broker-data-notice {
+  padding: 0.55rem 0.65rem;
+  background: var(--terminal-surface);
+  border-left: 3px solid var(--color-warning);
+}
+
+.broker-disclosure h2 {
+  margin: 0;
+  color: var(--terminal-text);
+  font-size: 0.8rem;
+}
+
+.broker-table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--terminal-border);
+  scrollbar-color: var(--terminal-border) transparent;
+}
+
+.broker-data-table {
+  width: 100%;
+  min-width: 790px;
+  border-collapse: collapse;
+  color: var(--terminal-text);
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+.broker-data-table th,
+.broker-data-table td {
+  padding: 0.5rem 0.55rem;
+  border-bottom: 1px solid var(--terminal-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.broker-data-table thead th {
+  color: var(--terminal-muted);
+  background: var(--terminal-bg);
+  font-size: 0.63rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.broker-data-table thead th button {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+
+.broker-data-table tbody tr:hover {
+  background: var(--terminal-bg);
+}
+
+.broker-data-table tbody th {
+  font-weight: 600;
+}
+
+.broker-data-table a {
+  color: var(--terminal-text);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.broker-data-table a:hover {
+  color: var(--terminal-accent);
+  text-decoration: underline;
+}
+
+.broker-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 115px;
+}
+
+.broker-identity__logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 28px;
+}
+
+.broker-identity__logo img {
+  display: block;
+  max-width: 54px;
+  max-height: 26px;
+  object-fit: contain;
+}
+
+.broker-identity__logo .logo-dark {
+  display: none;
+}
+
+[data-theme="dark"] .broker-identity__logo .logo-light {
+  display: none;
+}
+
+[data-theme="dark"] .broker-identity__logo .logo-dark {
+  display: block;
+}
+
+.broker-empty-row {
+  padding: 1rem !important;
+  color: var(--terminal-muted);
+  text-align: center !important;
+}
+
+.broker-compare-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.broker-compare-actions p,
+.broker-selector__status,
+.broker-selector__search-status {
+  margin: 0;
+  color: var(--terminal-muted);
+  font-size: 0.68rem;
+}
+
+.broker-selector__search-status {
+  min-height: 1em;
+}
+
+.broker-selector > label {
+  margin-bottom: 0.25rem;
+}
+
+.broker-selector > input {
+  width: 100%;
+}
+
+.broker-selector__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+
+.broker-selector__controls select {
+  flex: 1 1 180px;
+}
+
+.broker-selected-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.broker-selected-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.5rem;
+  color: var(--terminal-text);
+  background: var(--terminal-bg);
+  border: 1px solid var(--terminal-border);
+  font-size: 0.68rem;
+}
+
+.broker-selected-item button {
+  padding: 0.1rem 0.3rem;
+  color: var(--terminal-muted);
+  background: transparent;
+  border: 1px solid var(--terminal-border);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.61rem;
+}
+
+.broker-selected-item button:hover {
+  color: var(--terminal-text);
+  border-color: var(--terminal-muted);
+}
+
+.broker-empty-state {
+  margin: 0;
+  padding: 0.65rem;
+  color: var(--terminal-muted);
+  background: var(--terminal-bg);
+  border-left: 3px solid var(--terminal-border);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.broker-comparison-table {
+  min-width: 540px;
+}
+
+.broker-comparison-table > thead th:first-child,
+.broker-comparison-table > tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 145px;
+  background: var(--terminal-surface);
+}
+
+.broker-comparison-table > thead th:first-child {
+  background: var(--terminal-bg);
+}
+
+.broker-comparison-heading {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  min-width: 140px;
+}
+
+.broker-comparison-heading .broker-identity {
+  min-width: 0;
+}
+
+.broker-comparison-heading > a {
+  font-size: 0.63rem;
+}
+
+.broker-widget {
+  padding: 0.65rem;
+}
+
+.broker-widget .terminal-section-bar {
+  margin-bottom: 0.45rem;
+  padding-bottom: 0.35rem;
+}
+
+.broker-widget .terminal-section-bar h2 {
+  font-size: 0.78rem;
+}
+
+.broker-widget__loading {
+  margin: 0;
+  color: var(--terminal-muted);
+  font-size: 0.68rem;
+}
+
+.broker-session-widget {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.broker-session-widget__row {
+  display: grid;
+  grid-template-columns: 0.45rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.28rem 0;
+  border-bottom: 1px solid var(--terminal-border);
+  font-size: 0.64rem;
+}
+
+.broker-session-widget__row:last-child {
+  border-bottom: 0;
+}
+
+.broker-session-widget__dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: #8b949e;
+}
+
+.broker-session-widget__row[data-status="open"] .broker-session-widget__dot {
+  background: #28a745;
+}
+
+.broker-session-widget__row[data-status="open"] .broker-session-widget__status {
+  color: #16802b;
+}
+
+.broker-session-widget__status {
+  color: var(--terminal-muted);
+  font-size: 0.58rem;
+  font-weight: 700;
+}
+
+.broker-session-widget__row time {
+  color: var(--terminal-text);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.broker-market-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.broker-market-grid .market-panel {
+  min-width: 0;
+  padding: 0.4rem;
+  background: var(--terminal-bg);
+  border: 1px solid var(--terminal-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.broker-market-grid .market-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
+.broker-market-grid .market-panel__value {
+  margin-top: 0.18rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.broker-market-grid .market-panel__details,
+.broker-market-grid .market-panel__meta {
+  display: none;
+}
+
+.broker-market-grid .market-panel__delta,
+.broker-market-grid .market-panel__stat {
+  font-size: 0.58rem;
+}
+
+.broker-widget .terminal-disclosure {
+  font-size: 0.59rem;
+}
+
+.broker-calendar-preview .calendar-preview-meta,
+.broker-calendar-preview .calendar-provider-note,
+.broker-calendar-preview .calendar-preview-forecast {
+  display: none;
+}
+
+.broker-calendar-preview .calendar-preview-list {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.broker-calendar-preview .calendar-preview-event {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.2rem 0.4rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--terminal-border);
+}
+
+.broker-calendar-preview .calendar-preview-event time,
+.broker-calendar-preview .calendar-preview-currency,
+.broker-calendar-preview .calendar-impact {
+  color: var(--terminal-muted);
+  font-size: 0.59rem;
+}
+
+.broker-calendar-preview .calendar-preview-event strong {
+  grid-column: 1 / -1;
+  color: var(--terminal-text);
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.broker-calendar-preview .calendar-empty-state {
+  margin: 0;
+  color: var(--terminal-muted);
+  font-size: 0.65rem;
+  line-height: 1.45;
+}
+
+.broker-resource-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.broker-resource-list li {
+  padding: 0.34rem 0;
+  border-bottom: 1px solid var(--terminal-border);
+  font-size: 0.68rem;
+}
+
+.broker-resource-list li:last-child {
+  border-bottom: 0;
+}
+
+.broker-resource-list a {
+  color: var(--terminal-text);
+  text-decoration: none;
+}
+
+.broker-resource-list a:hover {
+  color: var(--terminal-accent);
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .broker-page-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(210px, 0.9fr);
+  }
+
+  .broker-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .broker-page-layout {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100% - 1.25rem, var(--site-content-width, 1265px));
+  }
+
+  .broker-sidebar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .broker-widget {
+    min-width: 0;
+  }
+
+  .broker-data-table {
+    min-width: 790px;
+  }
+}
+
+@media (max-width: 480px) {
+  .broker-sidebar,
+  .broker-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .broker-page-heading,
+  .broker-tools,
+  .broker-listing,
+  .broker-selector,
+  .broker-comparison,
+  .broker-disclosure {
+    padding: 0.65rem;
+  }
+
+  .broker-compare-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .broker-comparison-table {
+    min-width: 480px;
+  }
+}

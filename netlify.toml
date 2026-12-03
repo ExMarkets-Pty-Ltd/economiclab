@@ -16,32 +16,20 @@
   force = true
 
 [[redirects]]
-  from = "/brokers/"
-  to = "/brokers"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "/brokers"
-  to = "/brokers.html"
-  status = 200
-  force = true
-
-[[redirects]]
   from = "/broker-comparison/"
-  to = "/broker-comparison"
+  to = "/brokers/broker-comparison/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/broker-comparison"
-  to = "/brokers.html"
-  status = 200
+  to = "/brokers/broker-comparison/"
+  status = 301
   force = true
 
 [[redirects]]
   from = "/brokers.html"
-  to = "/broker-comparison"
+  to = "/brokers/"
   status = 301
   force = true
 
@@ -77,55 +65,73 @@
 
 [[redirects]]
   from = "/markets/brokers"
-  to = "/brokers"
+  to = "/brokers/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/markets/brokers/"
-  to = "/brokers"
+  to = "/brokers/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/markets/brokers/index.html"
+  to = "/brokers/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/markets/broker-comparison"
-  to = "/broker-comparison"
+  to = "/brokers/broker-comparison/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/markets/broker-comparison/"
-  to = "/broker-comparison"
+  to = "/brokers/broker-comparison/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/markets/broker-comparison/index.html"
-  to = "/broker-comparison"
+  to = "/brokers/broker-comparison/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/trading/broker-comparison"
-  to = "/broker-comparison"
+  to = "/brokers/broker-comparison/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/trading/broker-comparison/"
-  to = "/broker-comparison"
+  to = "/brokers/broker-comparison/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading/broker-comparison/index.html"
+  to = "/brokers/broker-comparison/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/trading/brokers"
-  to = "/brokers"
+  to = "/brokers/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/trading/brokers/"
-  to = "/brokers"
+  to = "/brokers/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/trading/brokers/index.html"
+  to = "/brokers/"
   status = 301
   force = true
 
@@ -138,6 +144,30 @@
 [[redirects]]
   from = "/trading/"
   to = "/markets"
+  status = 301
+  force = true
+
+  [[redirects]]
+  from = "/trading/risk-management"
+  to = "/markets/overview/#risk-management"
+  status = 301
+  force = true
+
+  [[redirects]]
+  from = "/trading/risk-management/*"
+  to = "/markets/overview/#risk-management"
+  status = 301
+  force = true
+
+  [[redirects]]
+  from = "/trading/strategies"
+  to = "/markets/overview/#analysis-title"
+  status = 301
+  force = true
+
+  [[redirects]]
+  from = "/trading/strategies/*"
+  to = "/markets/overview/#analysis-title"
   status = 301
   force = true
 
@@ -353,6 +383,30 @@
 
 # Serve the reusable instrument template for direct links and refreshes.
 # Existing concrete /markets routes above are resolved first.
+  [[redirects]]
+  from = "/markets/risk-management"
+  to = "/markets/overview/#risk-management"
+  status = 301
+  force = true
+
+  [[redirects]]
+  from = "/markets/risk-management/*"
+  to = "/markets/overview/#risk-management"
+  status = 301
+  force = true
+
+  [[redirects]]
+  from = "/markets/strategies"
+  to = "/markets/overview/#analysis-title"
+  status = 301
+  force = true
+
+  [[redirects]]
+  from = "/markets/strategies/*"
+  to = "/markets/overview/#analysis-title"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/markets/*"
   to = "/instrument.html"

@@ -1,0 +1,908 @@
+-- Integration assertions for an isolated, disposable database only.
+-- These fixtures do not establish live connector status or real reuse permission.
+begin;
+
+do $$
+declare
+  v_record jsonb;
+  v_evidence jsonb;
+  v_indicator_id uuid;
+  v_other_indicator_id uuid;
+  v_event_id uuid;
+  v_other_event_id uuid;
+  v_run_id uuid;
+  v_ingest_result jsonb;
+  v_other_record jsonb;
+  v_old_observation_id uuid;
+  v_new_observation_id uuid;
+  v_wrong_type_observation_id uuid;
+  v_other_indicator_observation_id uuid;
+  v_consensus_observation_id uuid;
+  v_deletion_request_id uuid;
+  v_actual numeric;
+  v_consensus numeric;
+  v_previous numeric;
+  v_revised numeric;
+  v_count integer;
+begin
+  v_record := jsonb_build_object(
+    'sourceId', 'us.bea',
+    'datasetId', 'us.bea.release_schedule',
+    'sourceEventId', 'bea:gross-domestic-product:2026:1',
+    'countryCode', 'US',
+    'currency', 'USD',
+    'name', 'Gross Domestic Product',
+    'description', null,
+    'category', 'growth',
+    'impact', 'unknown',
+    'scheduledDate', '2026-04-29',
+    'scheduledAtUtc', '2026-04-29T16:30:00Z',
+    'sourceScheduledDate', '2026-04-29',
+    'sourceLocalTime', '12:30:00',
+    'sourceTimezone', null,
+    'sourceUtcOffset', '-04:00',
+    'timePrecision', 'second',
+    'eventStatus', 'scheduled',
+    'referencePeriod', '2026-Q1',
+    'sourcePublishedAt', '2026-04-29T16:30:00Z',
+    'officialSourceUrl', 'https://www.bea.gov/news/schedule',
+    'sourceRawRecord', jsonb_build_object(
+      'name', 'Gross Domestic Product',
+      'releaseDate', '2026-04-29T12:30:00-04:00'
+    ),
+    'retrievedAt', '2026-04-01T00:00:00Z'
+  );
+  v_evidence := jsonb_build_object(
+    'origin', 'live',
+    'endpointUrl', 'https://apps.bea.gov/API/signup/release_dates.json',
+    'httpStatus', 200,
+    'receivedAt', now(),
+    'bodySha256', repeat('a', 64),
+    'recordCount', 1,
+    'adapterVersion', 'bea-release-schedule-v1'
+  );
+
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule', jsonb_build_array(v_record), 1,
+      'scheduled_live', v_evidence
+    );
+    raise exception 'Unresolved dataset permission was not rejected';
+  exception
+    when others then
+      if sqlerrm not like 'Exact dataset permissions and current evidence%' then
+        raise;
+      end if;
+  end;
+
+  insert into public.calendar_source_datasets (
+    dataset_id, source_id, data_scope, dataset_kind, expected_endpoint_url,
+    dataset_status, adapter_version, adapter_implemented_at,
+    can_create_events, can_set_canonical_metadata
+  )
+  values (
+    'us.bea.other-scope', 'us.bea', 'Test-only unrelated dataset scope',
+    'release_schedule', 'https://apps.bea.gov/API/signup/release_dates.json',
+    'implemented', 'test-adapter-v1', now(), true, true
+  );
+  insert into public.calendar_source_licenses (
+    dataset_id, license_version, license_class, evidence_url, evidence_note,
+    reviewed_at, review_due_at
+  )
+  values (
+    'us.bea.other-scope', 'unapproved-test-scope', 'C',
+    'https://www.bea.gov/news/schedule',
+    'Test-only scope without an approved permission grant.',
+    current_date, current_date + 30
+  );
+
+  begin
+    update public.calendar_source_licenses
+    set storage_permission_status = 'approved'
+    where dataset_id = 'us.bea.other-scope' and is_current;
+    raise exception 'Permission approval without verifiable evidence was accepted';
+  exception
+    when check_violation then null;
+  end;
+
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.other-scope', jsonb_build_array(
+        jsonb_set(v_record, '{datasetId}', '"us.bea.other-scope"')
+      ), 1, 'scheduled_live', v_evidence
+    );
+    raise exception 'A source-level permission was incorrectly reused for another dataset';
+  exception
+    when others then
+      if sqlerrm not like 'Exact dataset permissions and current evidence%' then
+        raise;
+      end if;
+  end;
+
+  update public.calendar_source_licenses
+  set license_class = 'A',
+      storage_permission_status = 'approved',
+      public_display_permission_status = 'approved',
+      api_redistribution_permission_status = 'approved',
+      terms_url = 'https://www.bea.gov/terms',
+      evidence_note = 'Isolated SQL test fixture; not a real permission determination.',
+      verified_at = now(),
+      verified_by = 'isolated-test-only',
+      review_due_at = current_date + 30,
+      attribution_text = 'Test attribution; isolated fixture only.'
+  where dataset_id = 'us.bea.release_schedule' and is_current;
+
+  update public.calendar_source_datasets
+  set dataset_status = 'disabled'
+  where dataset_id = 'us.bea.release_schedule';
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule', jsonb_build_array(v_record), 1,
+      'scheduled_live', v_evidence
+    );
+    raise exception 'Disabled dataset ingestion was not rejected';
+  exception
+    when others then
+      if sqlerrm not like 'Ingestion from a disabled dataset is forbidden%' then
+        raise;
+      end if;
+  end;
+  update public.calendar_source_datasets
+  set dataset_status = 'implemented'
+  where dataset_id = 'us.bea.release_schedule';
+  if not exists (
+    select 1 from public.api_calendar_sources
+    where source_id = 'us.bea'
+      and dataset_id = 'us.bea.release_schedule'
+      and permission_approved
+  ) or exists (
+    select 1 from public.api_calendar_sources
+    where source_id = 'us.bea'
+      and dataset_id = 'us.bea.other-scope'
+      and permission_approved
+  ) then
+    raise exception 'Source API view misrepresented dataset-scoped permission';
+  end if;
+
+  update public.calendar_source_licenses
+  set license_class = 'A',
+      storage_permission_status = 'approved',
+      public_display_permission_status = 'approved',
+      api_redistribution_permission_status = 'approved',
+      terms_url = 'https://www.bea.gov/terms',
+      evidence_note = 'Isolated test evidence for the second dataset scope.',
+      verified_at = now(),
+      verified_by = 'isolated-test-only',
+      review_due_at = current_date + 30,
+      attribution_text = 'Test-only attribution for the second dataset scope.'
+  where dataset_id = 'us.bea.other-scope' and is_current;
+  update public.calendar_source_datasets
+  set can_set_canonical_metadata = false
+  where dataset_id = 'us.bea.other-scope';
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.other-scope',
+      jsonb_build_array(jsonb_set(v_record, '{datasetId}', '"us.bea.other-scope"')),
+      1, 'manual_live_test', v_evidence
+    );
+    raise exception 'Dataset without canonical metadata authority was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Dataset is not authorized to create canonical calendar events%' then
+        raise;
+      end if;
+  end;
+
+  update public.calendar_source_licenses
+  set expires_at = now() - interval '1 minute'
+  where dataset_id = 'us.bea.release_schedule' and is_current;
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule', jsonb_build_array(v_record), 1,
+      'scheduled_live', v_evidence
+    );
+    raise exception 'Expired permission was accepted for ingestion';
+  exception
+    when others then
+      if sqlerrm not like 'Exact dataset permissions and current evidence%' then
+        raise;
+      end if;
+  end;
+  update public.calendar_source_licenses
+  set expires_at = null
+  where dataset_id = 'us.bea.release_schedule' and is_current;
+
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule', '[]'::jsonb, 1, 'scheduled_live',
+      jsonb_set(v_evidence, '{recordCount}', '0')
+    );
+    raise exception 'Empty ingestion was not rejected';
+  exception
+    when others then
+      if sqlerrm not like 'Empty ingestion cannot establish source health%' then
+        raise;
+      end if;
+  end;
+
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule', jsonb_build_array(v_record), 1,
+      'fixture', jsonb_set(v_evidence, '{origin}', '"fixture"')
+    );
+    raise exception 'Fixture-only ingestion was not rejected';
+  exception
+    when others then
+      if sqlerrm not like 'Fixture ingestion is not accepted%' then
+        raise;
+      end if;
+  end;
+
+  if (select dataset_status from public.calendar_source_datasets
+      where dataset_id = 'us.bea.release_schedule') <> 'implemented' then
+    raise exception 'Failed, empty, or fixture ingestion changed connector state';
+  end if;
+  if (select operational_datasets from public.api_calendar_status) <> 0 then
+    raise exception 'A fixture-only or failed ingestion marked a dataset operational';
+  end if;
+  insert into public.calendar_ingestion_runs (
+    dataset_id, source_id, run_mode, status, attempt, started_at, finished_at,
+    records_seen, records_persisted, response_evidence
+  )
+  values (
+    'us.bea.release_schedule', 'us.bea', 'fixture', 'succeeded',
+    1, now(), now(), 1, 1, '{"origin":"fixture","testOnly":true}'::jsonb
+  );
+  update public.calendar_source_datasets
+  set dataset_status = 'operational',
+      live_tested_at = now(),
+      last_success_at = now()
+  where dataset_id = 'us.bea.release_schedule';
+  if (select operational_datasets from public.api_calendar_status) <> 0
+     or (select operational from public.api_calendar_countries
+         where country_code = 'US') then
+    raise exception 'Fixture-only success incorrectly appears operational';
+  end if;
+  update public.calendar_source_datasets
+  set dataset_status = 'implemented',
+      live_tested_at = null,
+      last_success_at = null
+  where dataset_id = 'us.bea.release_schedule';
+
+  insert into public.calendar_sources (
+    source_id, country_code, publisher, source_role, official_url,
+    access_method, authentication, update_frequency_note, rate_limit_note,
+    evidence_status
+  )
+  values (
+    'test.consensus', 'US', 'Isolated test consensus source', 'test only',
+    'https://example.test/consensus', 'Test fixture', 'None',
+    'Test fixture only', 'Not applicable', 'documented'
+  );
+  insert into public.calendar_source_datasets (
+    dataset_id, source_id, data_scope, dataset_kind, dataset_status
+  )
+  values (
+    'test.consensus.us', 'test.consensus', 'Isolated consensus test fixture',
+    'indicator_series', 'registered'
+  );
+  insert into public.calendar_source_licenses (
+    dataset_id, license_version, license_class, storage_permission_status,
+    public_display_permission_status, api_redistribution_permission_status,
+    terms_url, evidence_url, evidence_note, reviewed_at, verified_at,
+    verified_by, review_due_at, attribution_text
+  )
+  values (
+    'test.consensus.us', 'isolated-test', 'A', 'approved', 'approved',
+    'approved', 'https://example.test/terms', 'https://example.test/evidence',
+    'Synthetic permission evidence for this isolated rollback test only.',
+    current_date, now(), 'isolated-test-only', current_date + 30,
+    'Synthetic consensus attribution; isolated fixture only.'
+  );
+
+  insert into public.calendar_indicators (
+    stable_key, country_code, name, category, unit
+  )
+  values ('us.test.gdp', 'US', 'Test GDP', 'growth', 'percent')
+  returning indicator_id into v_indicator_id;
+  insert into public.calendar_indicators (
+    stable_key, country_code, name, category, unit
+  )
+  values ('us.test.cpi', 'US', 'Test CPI', 'prices', 'index')
+  returning indicator_id into v_other_indicator_id;
+
+  insert into public.calendar_indicator_sources (
+    indicator_id, dataset_id, source_id, source_series_id,
+    observation_role, is_primary
+  )
+  values
+    (v_indicator_id, 'us.bea.release_schedule', 'us.bea', 'bea:gdp', 'official', true),
+    (v_indicator_id, 'test.consensus.us', 'test.consensus', 'vendor:gdp', 'consensus', true),
+    (v_other_indicator_id, 'us.bea.release_schedule', 'us.bea', 'bea:cpi', 'official', true);
+
+  v_record := jsonb_set(v_record, '{indicatorId}', to_jsonb(v_indicator_id::text));
+  v_record := jsonb_set(
+    v_record,
+    '{retrievedAt}',
+    to_jsonb((now() - interval '3 minutes')::text)
+  );
+  v_ingest_result := public.ingest_calendar_schedule(
+    'us.bea.release_schedule', jsonb_build_array(v_record), 1,
+    'manual_live_test', v_evidence
+  );
+  v_run_id := (v_ingest_result->>'runId')::uuid;
+  select event_id into v_event_id
+  from public.calendar_event_source_identities
+  where dataset_id = 'us.bea.release_schedule'
+    and source_event_id = 'bea:gross-domestic-product:2026:1';
+
+  v_record := jsonb_set(
+    v_record,
+    '{retrievedAt}',
+    to_jsonb((now() - interval '2 minutes')::text)
+  );
+  perform public.ingest_calendar_schedule(
+    'us.bea.release_schedule', jsonb_build_array(v_record), 1,
+    'manual_live_test', v_evidence
+  );
+
+  v_record := jsonb_set(v_record, '{name}', '"Unauthorized title overwrite"');
+  v_record := jsonb_set(v_record, '{scheduledDate}', '"2026-04-30"');
+  v_record := jsonb_set(v_record, '{scheduledAtUtc}', '"2026-04-30T16:30:00Z"');
+  v_record := jsonb_set(v_record, '{sourceScheduledDate}', '"2026-04-30"');
+  v_record := jsonb_set(v_record, '{sourcePublishedAt}', '"2026-04-30T16:30:00Z"');
+  v_record := jsonb_set(
+    v_record,
+    '{sourceRawRecord,releaseDate}',
+    '"2026-04-30T12:30:00-04:00"'
+  );
+  v_record := jsonb_set(
+    v_record,
+    '{retrievedAt}',
+    to_jsonb((now() - interval '1 minute')::text)
+  );
+  v_ingest_result := public.ingest_calendar_schedule(
+    'us.bea.release_schedule', jsonb_build_array(v_record), 1,
+    'scheduled_live', v_evidence
+  );
+  v_run_id := (v_ingest_result->>'runId')::uuid;
+
+  select count(*) into v_count
+  from public.calendar_events
+  where canonical_key = 'us.bea.release_schedule:bea:gdp:2026:1';
+  if v_count <> 1 then
+    raise exception 'Stable source identity created a duplicate canonical event';
+  end if;
+  select count(*) into v_count
+  from public.calendar_event_schedules
+  where dataset_id = 'us.bea.release_schedule'
+    and source_event_id = 'bea:gross-domestic-product:2026:1';
+  if v_count <> 2 then
+    raise exception 'Moved release did not preserve both schedule versions';
+  end if;
+  if (select event_name from public.calendar_events where event_id = v_event_id)
+     <> 'Gross Domestic Product' then
+    raise exception 'Ingestion overwrote canonical event metadata without authority';
+  end if;
+  if not exists (
+    select 1 from public.calendar_event_schedules
+    where event_id = v_event_id
+      and source_published_at = '2026-04-30T16:30:00Z'::timestamptz
+  ) then
+    raise exception 'Source publication timestamp was not retained';
+  end if;
+
+  begin
+    insert into public.calendar_event_schedules (
+      event_id, dataset_id, source_id, source_event_id, run_id,
+      scheduled_date, time_precision, event_status, payload_hash, retrieved_at
+    )
+    values (
+      v_event_id, 'us.bea.release_schedule', 'us.fred-alfred',
+      'bea:gross-domestic-product:2026:1', v_run_id, '2026-05-01',
+      'date', 'scheduled', repeat('c', 64), now()
+    );
+    raise exception 'Mismatched dataset/source identity was accepted';
+  exception
+    when foreign_key_violation then null;
+  end;
+
+  begin
+    insert into public.calendar_event_schedules (
+      event_id, dataset_id, source_id, source_event_id, run_id,
+      scheduled_date, time_precision, event_status, payload_hash, retrieved_at
+    )
+    values (
+      gen_random_uuid(), 'us.bea.release_schedule', 'us.bea',
+      'bea:gross-domestic-product:2026:1', v_run_id, '2026-05-01',
+      'date', 'scheduled', repeat('d', 64), now()
+    );
+    raise exception 'Mismatched event_id/source_event_id identity was accepted';
+  exception
+    when foreign_key_violation then null;
+  end;
+
+  v_other_record := jsonb_set(v_record, '{name}', '"Gross Domestic Product"');
+  v_other_record := jsonb_set(
+    v_other_record,
+    '{sourceEventId}',
+    '"bea:gross-domestic-product:2026:2"'
+  );
+  v_other_record := jsonb_set(v_other_record, '{scheduledDate}', '"2026-07-30"');
+  v_other_record := jsonb_set(v_other_record, '{scheduledAtUtc}', '"2026-07-30T16:30:00Z"');
+  v_other_record := jsonb_set(v_other_record, '{sourceScheduledDate}', '"2026-07-30"');
+  v_other_record := jsonb_set(v_other_record, '{referencePeriod}', '"2026-Q2"');
+  v_other_record := jsonb_set(v_other_record, '{sourcePublishedAt}', 'null');
+  v_other_record := jsonb_set(
+    v_other_record,
+    '{sourceRawRecord}',
+    '{"name":"Gross Domestic Product","releaseDate":"2026-07-30T12:30:00-04:00"}'::jsonb
+  );
+  v_other_record := jsonb_set(v_other_record, '{retrievedAt}', to_jsonb(now()::text));
+  v_ingest_result := public.ingest_calendar_schedule(
+    'us.bea.release_schedule', jsonb_build_array(v_other_record), 1,
+    'manual_live_test', v_evidence
+  );
+  v_run_id := (v_ingest_result->>'runId')::uuid;
+  if (select dataset_status from public.calendar_source_datasets
+      where dataset_id = 'us.bea.release_schedule') <> 'live_tested'
+     or (select operational_datasets from public.api_calendar_status) <> 0 then
+    raise exception 'Manual test or one scheduled run incorrectly marked a dataset operational';
+  end if;
+  select event_id into v_other_event_id
+  from public.calendar_event_source_identities
+  where dataset_id = 'us.bea.release_schedule'
+    and source_event_id = 'bea:gross-domestic-product:2026:2';
+  insert into public.calendar_observations (
+    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    source_version, observation_type, observation_date, reference_period,
+    value, unit, value_status, retrieved_at, payload_hash
+  )
+  values (
+    v_indicator_id, v_other_event_id, 'us.bea.release_schedule', 'us.bea',
+    'test:gdp:other-period', 'v1', 'actual', '2026-07-30', '2026-Q2',
+    99, 'percent', 'reported', now(), repeat('9', 64)
+  );
+
+  insert into public.calendar_observations (
+    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    source_version, observation_type, observation_date, reference_period,
+    value, unit, value_status, source_published_at, retrieved_at, payload_hash
+  )
+  values (
+    v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+    'test:gdp:actual', 'v1', 'actual', '2026-04-29', '2026-Q1',
+    2.1, 'percent', 'reported', '2026-04-29T16:30:00Z',
+    '2026-04-29T17:00:00Z', repeat('1', 64)
+  )
+  returning observation_id into v_old_observation_id;
+  insert into public.calendar_observations (
+    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    source_version, observation_type, observation_date, reference_period,
+    value, unit, value_status, source_published_at, retrieved_at, payload_hash
+  )
+  values (
+    v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+    'test:gdp:actual', 'v2', 'actual', '2026-04-29', '2026-Q1',
+    2.2, 'percent', 'reported', '2026-04-29T16:35:00Z',
+    '2026-04-29T17:05:00Z', repeat('2', 64)
+  )
+  returning observation_id into v_new_observation_id;
+
+  insert into public.calendar_observations (
+    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    source_version, observation_type, observation_date, reference_period,
+    value, unit, value_status, retrieved_at, payload_hash
+  )
+  values (
+    v_indicator_id, v_event_id, 'test.consensus.us', 'test.consensus',
+    'test:gdp:consensus', 'v1', 'consensus', '2026-04-29', '2026-Q1',
+    2.4, 'percent', 'reported',
+    '{"forecast_provider":"Synthetic isolated test source"}'::jsonb,
+    '2026-04-29T17:06:00Z', repeat('3', 64)
+  )
+  returning observation_id into v_consensus_observation_id;
+
+  begin
+    insert into public.calendar_observations (
+      indicator_id, event_id, dataset_id, source_id, source_observation_id,
+      source_version, observation_type, observation_date, reference_period,
+      value, unit, value_status, retrieved_at, payload_hash
+    )
+    values (
+      v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+      'test:gdp:wrong-period', 'v1', 'actual', '2026-04-29', '2026-Q2',
+      10, 'percent', 'reported', now(), repeat('5', 64)
+    );
+    raise exception 'Observation with the wrong reference period was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Observation reference period does not match%' then
+        raise;
+      end if;
+  end;
+
+  begin
+    insert into public.calendar_observations (
+      indicator_id, event_id, dataset_id, source_id, source_observation_id,
+      source_version, observation_type, observation_date, reference_period,
+      value, unit, value_status, retrieved_at, payload_hash
+    )
+    values (
+      v_other_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+      'test:gdp:wrong-indicator', 'v1', 'actual', '2026-04-29', '2026-Q1',
+      10, 'percent', 'reported', now(), repeat('6', 64)
+    );
+    raise exception 'Observation with an unrelated indicator was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Observation dataset is not registered%'
+         and sqlerrm not like 'Observation indicator does not match%' then
+        raise;
+      end if;
+  end;
+
+  begin
+    insert into public.calendar_observations (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      source_version, observation_type, observation_date, value,
+      value_status, retrieved_at, payload_hash
+    )
+    values (
+      v_indicator_id, 'us.bea.release_schedule', 'us.bea',
+      'test:gdp:missing-with-number', 'v1', 'actual', '2026-04-29',
+      1.2, 'missing', now(), repeat('7', 64)
+    );
+    raise exception 'Non-reported status with a numeric value was accepted';
+  exception
+    when check_violation then null;
+  end;
+
+  begin
+    insert into public.calendar_observations (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      source_version, observation_type, observation_date, value,
+      value_status, retrieved_at, payload_hash
+    )
+    values (
+      v_indicator_id, 'us.bea.release_schedule', 'us.bea',
+      'test:gdp:reported-null', 'v1', 'actual', '2026-04-29',
+      null, 'reported', now(), repeat('8', 64)
+    );
+    raise exception 'Reported status without a numeric value was accepted';
+  exception
+    when check_violation then null;
+  end;
+
+  insert into public.calendar_observations (
+    indicator_id, dataset_id, source_id, source_observation_id,
+    source_version, observation_type, observation_date, value,
+    value_status, retrieved_at, payload_hash
+  )
+  values (
+    v_indicator_id, 'us.bea.release_schedule', 'us.bea',
+    'test:gdp:unavailable', 'v1', 'actual', '2026-04-29',
+    null, 'unavailable', now(), repeat('f', 64)
+  );
+  if not exists (
+    select 1 from public.calendar_observations
+    where source_observation_id = 'test:gdp:unavailable'
+      and value is null and value_status = 'unavailable'
+  ) then
+    raise exception 'Unavailable observation state was not preserved';
+  end if;
+
+  insert into public.calendar_observations (
+    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    source_version, observation_type, observation_date, reference_period,
+    value, unit, value_status, retrieved_at, payload_hash
+  )
+  values (
+    v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+    'test:gdp:previous', 'previous-v1', 'previous', '2026-04-29', '2026-Q1',
+    1.8, 'percent', 'reported', '2026-04-29T17:10:00Z', repeat('a', 64)
+  )
+  returning observation_id into v_wrong_type_observation_id;
+  insert into public.calendar_observations (
+    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    source_version, observation_type, observation_date, reference_period,
+    value, unit, value_status, retrieved_at, payload_hash
+  )
+  values (
+    v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+    'test:gdp:revised-previous', 'v1', 'revised_previous', '2026-04-29',
+    '2026-Q1', 1.7, 'percent', 'reported',
+    '2026-04-29T17:12:00Z', repeat('c', 64)
+  );
+
+  insert into public.calendar_observations (
+    indicator_id, dataset_id, source_id, source_observation_id,
+    source_version, observation_type, observation_date, reference_period,
+    value, unit, value_status, retrieved_at, payload_hash
+  )
+  values (
+    v_other_indicator_id, 'us.bea.release_schedule', 'us.bea',
+    'test:cpi:actual', 'v1', 'actual', '2026-04-29', '2026-Q1',
+    101, 'index', 'reported', '2026-04-29T17:11:00Z', repeat('b', 64)
+  )
+  returning observation_id into v_other_indicator_observation_id;
+
+  insert into public.calendar_observation_revisions (
+    indicator_id, dataset_id, source_id, source_observation_id,
+    observation_type, reference_period, previous_observation_id,
+    revised_observation_id, revision_timestamp, revision_reason
+  )
+  values (
+    v_indicator_id, 'us.bea.release_schedule', 'us.bea', 'test:gdp:actual',
+    'actual', '2026-Q1', v_old_observation_id, v_new_observation_id,
+    now(), 'Isolated test revision'
+  );
+  if (select value from public.calendar_observations
+      where observation_id = v_old_observation_id) <> 2.1
+     or (select value from public.calendar_observations
+         where observation_id = v_new_observation_id) <> 2.2 then
+    raise exception 'Revision insertion overwrote historical observation values';
+  end if;
+
+  begin
+    insert into public.calendar_observation_revisions (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      observation_type, reference_period, previous_observation_id,
+      revised_observation_id, revision_timestamp
+    )
+    values (
+      v_indicator_id, 'us.bea.release_schedule', 'us.bea',
+      'test:gdp:actual', 'actual', '2026-Q1',
+      v_old_observation_id, v_wrong_type_observation_id, now()
+    );
+    raise exception 'Revision with mismatched observation type was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Revision rows must share%' then
+        raise;
+      end if;
+  end;
+
+  begin
+    insert into public.calendar_observation_revisions (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      observation_type, reference_period, previous_observation_id,
+      revised_observation_id, revision_timestamp
+    )
+    values (
+      v_indicator_id, 'us.bea.release_schedule', 'us.bea',
+      'test:gdp:actual', 'actual', '2026-Q1',
+      v_old_observation_id, v_other_indicator_observation_id, now()
+    );
+    raise exception 'Revision with mismatched indicator was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Revision rows must share%' then
+        raise;
+      end if;
+  end;
+
+  begin
+    insert into public.calendar_observation_revisions (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      observation_type, reference_period, previous_observation_id,
+      revised_observation_id, revision_timestamp
+    )
+    values (
+      v_indicator_id, 'us.bea.release_schedule', 'us.bea',
+      'wrong-source-observation-id', 'actual', '2026-Q1',
+      v_old_observation_id, v_new_observation_id, now()
+    );
+    raise exception 'Revision with mismatched source identity was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Revision metadata does not match%' then
+        raise;
+      end if;
+  end;
+
+  begin
+    insert into public.calendar_observation_revisions (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      observation_type, reference_period, previous_observation_id,
+      revised_observation_id, revision_timestamp
+    )
+    values (
+      v_indicator_id, 'us.bea.release_schedule', 'us.fred-alfred',
+      'test:gdp:actual', 'actual', '2026-Q1',
+      v_old_observation_id, v_new_observation_id, now()
+    );
+    raise exception 'Revision with mismatched source id was accepted';
+  exception
+    when foreign_key_violation then null;
+  end;
+
+  begin
+    insert into public.calendar_observation_revisions (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      observation_type, reference_period, previous_observation_id,
+      revised_observation_id, revision_timestamp
+    )
+    values (
+      v_indicator_id, 'us.bea.release_schedule', 'us.bea',
+      'test:gdp:actual', 'actual', '2026-Q2',
+      v_old_observation_id, v_new_observation_id, now()
+    );
+    raise exception 'Revision with mismatched reference period was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Revision metadata does not match%' then
+        raise;
+      end if;
+  end;
+
+  begin
+    insert into public.calendar_observation_revisions (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      observation_type, reference_period, previous_observation_id,
+      revised_observation_id, revision_timestamp
+    )
+    values (
+      v_indicator_id, 'us.bea.other-scope', 'us.bea',
+      'test:gdp:actual', 'actual', '2026-Q1',
+      v_old_observation_id, v_new_observation_id, now()
+    );
+    raise exception 'Revision from a different dataset identity was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Revision metadata does not match%'
+         and sqlerrm not like 'Revision rows must share%' then
+        raise;
+      end if;
+  end;
+
+  select actual, consensus_forecast into v_actual, v_consensus
+  from public.api_calendar_events
+  where event_id = v_event_id;
+  if v_actual is distinct from 2.2 then
+    raise exception 'Actual observation selection did not choose the matching event/version';
+  end if;
+  if v_consensus is distinct from 2.4 then
+    raise exception 'Consensus selection did not choose the licensed matching observation';
+  end if;
+  select previous, revised_previous into v_previous, v_revised
+  from public.api_calendar_events
+  where event_id = v_event_id;
+  if v_previous is distinct from 1.8 or v_revised is distinct from 1.7 then
+    raise exception 'Previous and revised-previous observations were not selected separately';
+  end if;
+  if exists (
+    select 1 from public.api_calendar_events
+    where event_id = v_event_id
+      and economiclab_forecast is not null
+  ) then
+    raise exception 'Consensus was misrepresented as an EconomicLab forecast';
+  end if;
+
+  update public.calendar_source_licenses
+  set revoked_at = now(),
+      revoked_by = 'isolated-test-only',
+      revocation_reason = 'Verify revocation invalidates the dataset permission'
+  where dataset_id = 'us.bea.release_schedule' and is_current;
+  if exists (
+    select 1 from public.api_calendar_sources
+    where dataset_id = 'us.bea.release_schedule' and permission_approved
+  ) then
+    raise exception 'Revoked license still appears approved in the dataset API view';
+  end if;
+  select count(*) into v_count
+  from public.calendar_source_license_audit
+  where license_id = (
+    select license_id from public.calendar_source_licenses
+    where dataset_id = 'us.bea.release_schedule' and is_current
+  );
+  if v_count < 2 then
+    raise exception 'Permission approval and revocation were not audited';
+  end if;
+
+  insert into public.calendar_data_deletion_requests (
+    dataset_id, requested_by, reason, retention_basis,
+    audit_retention_permitted, status, approved_by, approved_at
+  )
+  values (
+    'us.bea.release_schedule', 'isolated-test-only',
+    'Test dataset cleanup', 'Synthetic test retention basis',
+    true, 'approved', 'isolated-test-only', now()
+  )
+  returning request_id into v_deletion_request_id;
+  begin
+    perform public.purge_calendar_dataset(v_deletion_request_id);
+    raise exception 'Deletion removed an event still shared with another dataset';
+  exception
+    when others then
+      if sqlerrm not like 'Shared event data must be reconciled%' then
+        raise;
+      end if;
+  end;
+  delete from public.calendar_observations
+  where dataset_id = 'test.consensus.us' and event_id = v_event_id;
+  perform public.purge_calendar_dataset(v_deletion_request_id);
+  if exists (
+    select 1 from public.calendar_event_source_records
+    where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_event_schedules
+    where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_observations
+    where dataset_id = 'us.bea.release_schedule'
+  ) then
+    raise exception 'Approved dataset deletion did not remove source data';
+  end if;
+  if not exists (
+    select 1 from public.calendar_data_deletion_audit
+    where request_id = v_deletion_request_id
+  ) then
+    raise exception 'Permitted deletion audit was not retained';
+  end if;
+
+  begin
+    perform public.purge_calendar_dataset(gen_random_uuid());
+    raise exception 'Unapproved deletion request was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Only an approved, scoped deletion request%' then
+        raise;
+      end if;
+  end;
+end;
+$$;
+
+set local role anon;
+do $$
+begin
+  begin
+    perform 1 from public.calendar_events limit 1;
+    raise exception 'Anonymous role can read a calendar base table';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.api_calendar_events limit 1;
+    raise exception 'Anonymous role can read a Worker API view';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
+
+set local role authenticated;
+do $$
+begin
+  begin
+    perform 1 from public.api_calendar_sources limit 1;
+    raise exception 'Authenticated application role can read the public calendar API view';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
+
+set local role service_role;
+do $$
+begin
+  perform 1 from public.api_calendar_status;
+  begin
+    perform 1 from public.calendar_events limit 1;
+    raise exception 'Worker role has direct calendar base-table access';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    update public.calendar_events set event_name = 'Unauthorized overwrite';
+    raise exception 'Worker role can overwrite canonical event metadata';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
+
+rollback;

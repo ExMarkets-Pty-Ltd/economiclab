@@ -70,9 +70,10 @@ the requested URL for 200 rewrites. Existing static market-category pages take
 precedence over the `/markets/*` instrument-template fallback. Query strings
 are retained on redirects.
 
-The six Netlify data functions are intentionally not deployed in this stage.
-Consequently, market data and the live economic calendar may show their
-existing unavailable states on the staging copy until Stage 3.
+Stage 2 deployed the static site without Netlify Functions. Stage 3 adds
+Cloudflare handlers for the six existing `/.netlify/functions/...` endpoints;
+see [CLOUDFLARE-STAGE3.md](./CLOUDFLARE-STAGE3.md) for their compatibility and
+configuration details.
 
 ## Remove the preview
 

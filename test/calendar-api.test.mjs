@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { handleNetlifyFunction } from "../worker/functions/index.mjs";
 import {
   COUNTRIES,
   SOURCES,
 } from "../worker/calendar/registry.mjs";
-import { parseBeaSchedule } from "../worker/calendar/adapters/bea.mjs";
+import {
+  fetchBeaSchedule,
+  parseBeaSchedule,
+} from "../worker/calendar/adapters/bea.mjs";
+import { normalizeScheduleRecord } from "../worker/calendar/normalize.mjs";
 import {
   ADAPTERS,
   executeAdapterWithRetry,
@@ -31,6 +36,20 @@ function response(body, status = 200, headers = {}) {
   });
 }
 
+function liveEvidence(recordCount = 1, responseBody = '{"test":"fixture-only"}') {
+  const bytes = Buffer.from(responseBody, "utf8");
+  return {
+    origin: "live",
+    endpointUrl: "https://apps.bea.gov/API/signup/release_dates.json",
+    httpStatus: 200,
+    receivedAt: new Date().toISOString(),
+    bodySha256: createHash("sha256").update(bytes).digest("hex"),
+    responseBodyBase64: bytes.toString("base64"),
+    recordCount,
+    adapterVersion: "bea-release-schedule-v1",
+  };
+}
+
 function approvedDatasetPermissions(overrides = {}) {
   const reviewDueAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
     .toISOString()
@@ -43,6 +62,7 @@ function approvedDatasetPermissions(overrides = {}) {
     storage_permission_status: "approved",
     public_display_permission_status: "approved",
     api_redistribution_permission_status: "approved",
+    ai_use_permission_status: "unresolved",
     terms_url: "https://www.bea.gov/terms",
     evidence_url: "https://www.bea.gov/news/schedule",
     evidence_note: "Verified dataset-specific permission evidence.",
@@ -127,6 +147,48 @@ test("all documented v1 resources dispatch to their independent database views",
     "api_calendar_revisions",
     "api_calendar_status",
   ]);
+});
+
+test("public source responses omit internal licence evidence and raw payload fields", async () => {
+  const result = await handleNetlifyFunction(
+    request("/v1/calendar/sources"),
+    DATABASE_ENV,
+    {
+      fetchImpl: async () => response([{
+        ...approvedDatasetPermissions(),
+        evidence_url: "https://private.example/evidence",
+        evidence_note: "Private review notes",
+        verified_by: "internal reviewer",
+        revocation_reason: "private reason",
+        raw_payload: { secret: "raw source data" },
+      }]),
+    },
+  );
+  const payload = await result.json();
+  const source = payload.data[0];
+  assert.equal(result.status, 200);
+  for (const field of [
+    "evidence_url",
+    "evidence_note",
+    "verified_by",
+    "revocation_reason",
+    "raw_payload",
+  ]) {
+    assert.equal(Object.hasOwn(source, field), false, field);
+  }
+  assert.equal(JSON.stringify(payload).includes("Private review notes"), false);
+  assert.equal(JSON.stringify(payload).includes("raw source data"), false);
+});
+
+test("an AI endpoint is not exposed by the public calendar API", async () => {
+  let databaseRequests = 0;
+  const result = await handleNetlifyFunction(
+    request("/v1/ai/calendar"),
+    DATABASE_ENV,
+    { fetchImpl: async () => { databaseRequests += 1; return response([]); } },
+  );
+  assert.equal(result.status, 404);
+  assert.equal(databaseRequests, 0);
 });
 
 test("events validate filters and pagination before reaching the database", async () => {
@@ -294,6 +356,31 @@ test("BEA schedule normalization preserves date-only events and UTC values witho
   });
 });
 
+test("date-only normalization rejects any invented local time or timezone", () => {
+  const record = {
+    sourceId: "us.bea",
+    datasetId: "us.bea.release_schedule",
+    sourceEventId: "bea:gdp:2026:1",
+    countryCode: "US",
+    currency: "USD",
+    name: "Gross Domestic Product",
+    scheduledDate: "2026-04-29",
+    timePrecision: "date",
+  };
+  assert.throws(
+    () => normalizeScheduleRecord({ ...record, sourceTimezone: "America/New_York" }),
+    /Date-only schedules cannot include a time or timezone/,
+  );
+  assert.throws(
+    () => normalizeScheduleRecord({ ...record, sourceUtcOffset: "-04:00" }),
+    /Date-only schedules cannot include a time or timezone/,
+  );
+  assert.throws(
+    () => normalizeScheduleRecord({ ...record, scheduledAtUtc: "2026-04-29T16:30:00Z" }),
+    /Date-only schedules cannot include a time or timezone/,
+  );
+});
+
 test("BEA rescheduling retains a source-specific occurrence identity", () => {
   const original = parseBeaSchedule({
     "Gross Domestic Product": { release_dates: ["2026-04-29T12:30:00-04:00"] },
@@ -322,6 +409,23 @@ test("BEA adapter rejects malformed date entries instead of silently ingesting p
   assert.throws(
     () => parseBeaSchedule({ CPI: { release_dates: ["2026-02-01TbadZ"] } }),
     /invalid timestamp|invalid local time/,
+  );
+});
+
+test("BEA response evidence hashes and carries the exact fetched bytes", async () => {
+  const body = '{\n  "Gross Domestic Product": { "release_dates": ["2026-04-29"] }\n}\n';
+  const bytes = Buffer.from(body, "utf8");
+  const result = await fetchBeaSchedule({
+    fetchImpl: async () => new Response(bytes, { status: 200 }),
+    now: () => new Date("2026-04-01T00:00:00.000Z"),
+  });
+  assert.equal(
+    result.evidence.bodySha256,
+    createHash("sha256").update(bytes).digest("hex"),
+  );
+  assert.equal(
+    Buffer.from(result.evidence.responseBodyBase64, "base64").toString("utf8"),
+    body,
   );
 });
 
@@ -354,15 +458,7 @@ test("adapter results cannot treat empty or fixture-only payloads as live succes
   const empty = await executeAdapterWithRetry(
     async () => ({
       records: [],
-      evidence: {
-        origin: "live",
-        endpointUrl: "https://apps.bea.gov/API/signup/release_dates.json",
-        httpStatus: 200,
-        receivedAt: new Date().toISOString(),
-        bodySha256: "a".repeat(64),
-        recordCount: 0,
-        adapterVersion: "bea-release-schedule-v1",
-      },
+      evidence: liveEvidence(0),
     }),
     {},
     { maxAttempts: 1 },
@@ -371,13 +467,9 @@ test("adapter results cannot treat empty or fixture-only payloads as live succes
     async () => ({
       records: [{}],
       evidence: {
+        ...liveEvidence(),
         origin: "fixture",
         endpointUrl: "https://apps.bea.gov/API/signup/release_dates.json",
-        httpStatus: 200,
-        receivedAt: new Date().toISOString(),
-        bodySha256: "a".repeat(64),
-        recordCount: 1,
-        adapterVersion: "bea-release-schedule-v1",
       },
     }),
     {},
@@ -388,6 +480,30 @@ test("adapter results cannot treat empty or fixture-only payloads as live succes
   assert.match(empty.error, /empty live dataset/);
   assert.equal(fixture.status, "failed");
   assert.match(fixture.error, /invalid or non-live response evidence/);
+});
+
+test("adapter response evidence rejects an arbitrary body digest", async () => {
+  const evidence = liveEvidence();
+  evidence.bodySha256 = "a".repeat(64);
+  const result = await executeAdapterWithRetry(
+    async () => ({ records: [{}], evidence }),
+    {},
+    { maxAttempts: 1 },
+  );
+  assert.equal(result.status, "failed");
+  assert.match(result.error, /hash does not match the fetched bytes/);
+});
+
+test("adapter response evidence rejects stale receipt timestamps", async () => {
+  const evidence = liveEvidence();
+  evidence.receivedAt = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+  const result = await executeAdapterWithRetry(
+    async () => ({ records: [{}], evidence }),
+    {},
+    { maxAttempts: 1 },
+  );
+  assert.equal(result.status, "failed");
+  assert.match(result.error, /invalid or non-live response evidence/);
 });
 
 test("public ingestion requires verified permission evidence for the exact dataset", () => {
@@ -430,6 +546,20 @@ test("public ingestion requires verified permission evidence for the exact datas
     }),
     false,
   );
+  assert.equal(
+    isPublicIngestionAllowed({
+      ...approvedDatasetPermissions(),
+      verified_at: new Date(Date.now() + 60_000).toISOString(),
+    }),
+    false,
+  );
+  assert.equal(
+    isPublicIngestionAllowed({
+      ...approvedDatasetPermissions(),
+      ai_use_permission_status: "unresolved",
+    }),
+    true,
+  );
 });
 
 test("all ten economies and registered sources remain permission-unapproved by default", () => {
@@ -458,7 +588,7 @@ test("scheduled ingestion persists only after live parsing and explicit rights a
     fetchImpl: async (input, init = {}) => {
       const url = new URL(input);
       calls.push({ url, init });
-      if (url.pathname === "/rest/v1/api_calendar_sources") {
+      if (url.pathname === "/rest/v1/internal_calendar_dataset_permissions") {
         return response([approvedDatasetPermissions()]);
       }
       if (url.href === "https://apps.bea.gov/API/signup/release_dates.json") {
@@ -478,29 +608,12 @@ test("scheduled ingestion persists only after live parsing and explicit rights a
         assert.equal(body.p_run_mode, "scheduled_live");
         assert.equal(body.p_run_evidence.origin, "live");
         assert.equal(body.p_run_evidence.recordCount, 1);
+        assert.equal(body.p_run_evidence.responseBodyBase64.length > 0, true);
         return response({ runId: "test-run", status: "succeeded" });
       }
       assert.fail(`Unexpected request: ${url.href}`);
     },
     retryOptions: { sleep: async () => {}, random: () => 0 },
-  });
-
-  test("disabled datasets are explicitly skipped without contacting the source", async () => {
-    let upstreamRequests = 0;
-    const result = await runCalendarIngestion(DATABASE_ENV, {
-      fetchImpl: async (input) => {
-        const url = new URL(input);
-        if (url.pathname === "/rest/v1/api_calendar_sources") {
-          return response([approvedDatasetPermissions({ dataset_status: "disabled" })]);
-        }
-        if (url.hostname === "apps.bea.gov") upstreamRequests += 1;
-        return response({ status: "failed" }, 500);
-      },
-    });
-
-    assert.equal(result.status, "skipped");
-    assert.equal(result.sources[0].status, "disabled");
-    assert.equal(upstreamRequests, 0);
   });
 
   assert.equal(result.status, "succeeded");
@@ -514,6 +627,24 @@ test("scheduled ingestion persists only after live parsing and explicit rights a
   assert.equal(calls.find(({ url }) => url.hostname === "apps.bea.gov").init.headers.apikey, undefined);
 });
 
+test("disabled datasets are explicitly skipped without contacting the source", async () => {
+  let upstreamRequests = 0;
+  const result = await runCalendarIngestion(DATABASE_ENV, {
+    fetchImpl: async (input) => {
+      const url = new URL(input);
+      if (url.pathname === "/rest/v1/internal_calendar_dataset_permissions") {
+        return response([approvedDatasetPermissions({ dataset_status: "disabled" })]);
+      }
+      if (url.hostname === "apps.bea.gov") upstreamRequests += 1;
+      return response({ status: "failed" }, 500);
+    },
+  });
+
+  assert.equal(result.status, "skipped");
+  assert.equal(result.sources[0].status, "disabled");
+  assert.equal(upstreamRequests, 0);
+});
+
 test("one source outage is reported as partial without blocking another source", async () => {
   const failingAdapter = async () => {
     throw new Error("fixture provider unavailable");
@@ -523,7 +654,7 @@ test("one source outage is reported as partial without blocking another source",
     const result = await runCalendarIngestion(DATABASE_ENV, {
       fetchImpl: async (input, init = {}) => {
         const url = new URL(input);
-        if (url.pathname === "/rest/v1/api_calendar_sources") {
+        if (url.pathname === "/rest/v1/internal_calendar_dataset_permissions") {
           return response([
             approvedDatasetPermissions(),
             approvedDatasetPermissions({

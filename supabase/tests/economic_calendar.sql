@@ -11,12 +11,15 @@ declare
   v_event_id uuid;
   v_other_event_id uuid;
   v_run_id uuid;
+  v_other_run_id uuid;
+  v_other_source_run_id uuid;
   v_ingest_result jsonb;
   v_other_record jsonb;
   v_old_observation_id uuid;
   v_new_observation_id uuid;
   v_wrong_type_observation_id uuid;
   v_other_indicator_observation_id uuid;
+  v_cross_event_observation_id uuid;
   v_consensus_observation_id uuid;
   v_deletion_request_id uuid;
   v_actual numeric;
@@ -57,7 +60,14 @@ begin
     'endpointUrl', 'https://apps.bea.gov/API/signup/release_dates.json',
     'httpStatus', 200,
     'receivedAt', now(),
-    'bodySha256', repeat('a', 64),
+    'bodySha256', encode(
+      public.calendar_sha256(convert_to('{"fixture":"isolated-test-only"}', 'UTF8')),
+      'hex'
+    ),
+    'responseBodyBase64', encode(
+      convert_to('{"fixture":"isolated-test-only"}', 'UTF8'),
+      'base64'
+    ),
     'recordCount', 1,
     'adapterVersion', 'bea-release-schedule-v1'
   );
@@ -163,6 +173,59 @@ begin
   ) then
     raise exception 'Source API view misrepresented dataset-scoped permission';
   end if;
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'api_calendar_sources'
+      and column_name in (
+        'evidence_url', 'evidence_note', 'verified_by', 'revocation_reason',
+        'raw_payload', 'normalized_payload'
+      )
+  ) then
+    raise exception 'Public source view exposes internal evidence or raw records';
+  end if;
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and left(table_name, 4) = 'api_'
+      and column_name in (
+        'evidence_url', 'evidence_note', 'verified_by', 'revocation_reason',
+        'raw_payload', 'normalized_payload'
+      )
+  ) then
+    raise exception 'An API view exposes internal evidence or raw source payloads';
+  end if;
+  if (
+    select ai_use_permission_status
+    from public.calendar_source_licenses
+    where dataset_id = 'us.bea.release_schedule' and is_current
+  ) <> 'unresolved' then
+    raise exception 'API redistribution approval was treated as AI-use approval';
+  end if;
+  update public.calendar_source_licenses
+  set verified_at = now() + interval '1 day'
+  where dataset_id = 'us.bea.release_schedule' and is_current;
+  if (select permission_approved from public.api_calendar_sources
+      where dataset_id = 'us.bea.release_schedule') then
+    raise exception 'Future-dated licence verification was treated as current approval';
+  end if;
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule', jsonb_build_array(v_record), 1,
+      'manual_live_test', v_evidence
+    );
+    raise exception 'Future-dated licence verification authorized ingestion';
+  exception
+    when others then
+      if sqlerrm not like 'Exact dataset permissions and current evidence%' then
+        raise;
+      end if;
+  end;
+  update public.calendar_source_licenses
+  set verified_at = now()
+  where dataset_id = 'us.bea.release_schedule' and is_current;
 
   update public.calendar_source_licenses
   set license_class = 'A',
@@ -175,6 +238,31 @@ begin
       verified_by = 'isolated-test-only',
       review_due_at = current_date + 30,
       attribution_text = 'Test-only attribution for the second dataset scope.'
+  where dataset_id = 'us.bea.other-scope' and is_current;
+  update public.calendar_source_licenses
+  set license_class = 'B',
+      api_redistribution_permission_status = 'prohibited'
+  where dataset_id = 'us.bea.other-scope' and is_current;
+  if (select permission_approved from public.api_calendar_sources
+      where dataset_id = 'us.bea.other-scope') then
+    raise exception 'Display-only permission was presented as API approval';
+  end if;
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.other-scope',
+      jsonb_build_array(jsonb_set(v_record, '{datasetId}', '"us.bea.other-scope"')),
+      1, 'manual_live_test', v_evidence
+    );
+    raise exception 'Display-only permission allowed API ingestion';
+  exception
+    when others then
+      if sqlerrm not like 'Exact dataset permissions and current evidence%' then
+        raise;
+      end if;
+  end;
+  update public.calendar_source_licenses
+  set license_class = 'A',
+      api_redistribution_permission_status = 'approved'
   where dataset_id = 'us.bea.other-scope' and is_current;
   update public.calendar_source_datasets
   set can_set_canonical_metadata = false
@@ -211,6 +299,22 @@ begin
   update public.calendar_source_licenses
   set expires_at = null
   where dataset_id = 'us.bea.release_schedule' and is_current;
+
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule',
+      jsonb_build_array(v_record),
+      1,
+      'manual_live_test',
+      jsonb_set(v_evidence, '{bodySha256}', to_jsonb(repeat('a', 64)))
+    );
+    raise exception 'An arbitrary response digest was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Live response body hash does not match%' then
+        raise;
+      end if;
+  end;
 
   begin
     perform public.ingest_calendar_schedule(
@@ -318,6 +422,7 @@ begin
   values
     (v_indicator_id, 'us.bea.release_schedule', 'us.bea', 'bea:gdp', 'official', true),
     (v_indicator_id, 'test.consensus.us', 'test.consensus', 'vendor:gdp', 'consensus', true),
+    (v_indicator_id, 'us.bea.other-scope', 'us.bea', 'bea:gdp-other-scope', 'official', false),
     (v_other_indicator_id, 'us.bea.release_schedule', 'us.bea', 'bea:cpi', 'official', true);
 
   v_record := jsonb_set(v_record, '{indicatorId}', to_jsonb(v_indicator_id::text));
@@ -335,6 +440,12 @@ begin
   from public.calendar_event_source_identities
   where dataset_id = 'us.bea.release_schedule'
     and source_event_id = 'bea:gross-domestic-product:2026:1';
+  insert into public.calendar_event_source_identities (
+    dataset_id, source_id, source_event_id, event_id
+  )
+  values (
+    'test.consensus.us', 'test.consensus', 'vendor:gdp:2026', v_event_id
+  );
 
   v_record := jsonb_set(
     v_record,
@@ -422,6 +533,108 @@ begin
     when foreign_key_violation then null;
   end;
 
+  insert into public.calendar_ingestion_runs (
+    dataset_id, source_id, run_mode, status, attempt, started_at, finished_at
+  )
+  values (
+    'us.bea.other-scope', 'us.bea', 'fixture', 'succeeded', 1, now(), now()
+  )
+  returning run_id into v_other_run_id;
+  begin
+    insert into public.calendar_event_schedules (
+      event_id, dataset_id, source_id, source_event_id, run_id,
+      scheduled_date, time_precision, event_status, payload_hash, retrieved_at
+    )
+    values (
+      v_event_id, 'us.bea.release_schedule', 'us.bea',
+      'bea:gross-domestic-product:2026:1', v_other_run_id, '2026-05-02',
+      'date', 'scheduled', repeat('e', 64), now()
+    );
+    raise exception 'Schedule with a run from another dataset was accepted';
+  exception
+    when foreign_key_violation then null;
+  end;
+  begin
+    insert into public.calendar_event_source_records (
+      dataset_id, source_id, source_event_id, event_id, run_id,
+      payload_hash, raw_payload, normalized_payload, retrieved_at
+    )
+    values (
+      'us.bea.release_schedule', 'us.bea',
+      'bea:gross-domestic-product:2026:1', v_event_id, v_other_run_id,
+      repeat('f', 64), '{}'::jsonb, '{}'::jsonb, now()
+    );
+    raise exception 'Source record with a run from another dataset was accepted';
+  exception
+    when foreign_key_violation then null;
+  end;
+  insert into public.calendar_ingestion_runs (
+    dataset_id, source_id, run_mode, status, attempt, started_at, finished_at
+  )
+  values (
+    'ca.statcan.registry', 'ca.statcan', 'fixture', 'succeeded', 1, now(), now()
+  )
+  returning run_id into v_other_source_run_id;
+  begin
+    insert into public.calendar_event_schedules (
+      event_id, dataset_id, source_id, source_event_id, run_id,
+      scheduled_date, time_precision, event_status, payload_hash, retrieved_at
+    )
+    values (
+      v_event_id, 'us.bea.release_schedule', 'us.bea',
+      'bea:gross-domestic-product:2026:1', v_other_source_run_id, '2026-05-05',
+      'date', 'scheduled', repeat('6', 64), now()
+    );
+    raise exception 'Schedule with a run from another source was accepted';
+  exception
+    when foreign_key_violation then null;
+  end;
+  begin
+    insert into public.calendar_event_source_records (
+      dataset_id, source_id, source_event_id, event_id, run_id,
+      payload_hash, raw_payload, normalized_payload, retrieved_at
+    )
+    values (
+      'us.bea.release_schedule', 'us.bea',
+      'bea:gross-domestic-product:2026:1', v_event_id, v_other_source_run_id,
+      repeat('7', 64), '{}'::jsonb, '{}'::jsonb, now()
+    );
+    raise exception 'Source record with a run from another source was accepted';
+  exception
+    when foreign_key_violation then null;
+  end;
+
+  begin
+    insert into public.calendar_event_schedules (
+      event_id, dataset_id, source_id, source_event_id, run_id,
+      scheduled_date, source_timezone, time_precision, event_status,
+      payload_hash, retrieved_at
+    )
+    values (
+      v_event_id, 'us.bea.release_schedule', 'us.bea',
+      'bea:gross-domestic-product:2026:1', v_run_id, '2026-05-03',
+      'America/New_York', 'date', 'scheduled', repeat('a', 64), now()
+    );
+    raise exception 'Date-only schedule with a timezone was accepted';
+  exception
+    when check_violation then null;
+  end;
+  begin
+    insert into public.calendar_event_schedules (
+      event_id, dataset_id, source_id, source_event_id, run_id,
+      scheduled_date, source_utc_offset, time_precision, event_status,
+      payload_hash, retrieved_at
+    )
+    values (
+      v_event_id, 'us.bea.release_schedule', 'us.bea',
+      'bea:gross-domestic-product:2026:1', v_run_id, '2026-05-04',
+      '-04:00', 'date', 'scheduled', repeat('b', 64), now()
+    );
+    raise exception 'Date-only schedule with a UTC offset was accepted';
+  exception
+    when check_violation then null;
+  end;
+
   v_other_record := jsonb_set(v_record, '{name}', '"Gross Domestic Product"');
   v_other_record := jsonb_set(
     v_other_record,
@@ -454,35 +667,39 @@ begin
   where dataset_id = 'us.bea.release_schedule'
     and source_event_id = 'bea:gross-domestic-product:2026:2';
   insert into public.calendar_observations (
-    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    indicator_id, event_id, source_event_id, dataset_id, source_id, source_observation_id,
     source_version, observation_type, observation_date, reference_period,
     value, unit, value_status, retrieved_at, payload_hash
   )
   values (
-    v_indicator_id, v_other_event_id, 'us.bea.release_schedule', 'us.bea',
-    'test:gdp:other-period', 'v1', 'actual', '2026-07-30', '2026-Q2',
+    v_indicator_id, v_other_event_id, 'bea:gross-domestic-product:2026:2',
+    'us.bea.release_schedule', 'us.bea', 'test:gdp:actual', 'v3',
+    'actual', '2026-07-30', '2026-Q2',
     99, 'percent', 'reported', now(), repeat('9', 64)
-  );
+  )
+  returning observation_id into v_cross_event_observation_id;
 
   insert into public.calendar_observations (
-    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    indicator_id, event_id, source_event_id, dataset_id, source_id, source_observation_id,
     source_version, observation_type, observation_date, reference_period,
     value, unit, value_status, source_published_at, retrieved_at, payload_hash
   )
   values (
-    v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+    v_indicator_id, v_event_id, 'bea:gross-domestic-product:2026:1',
+    'us.bea.release_schedule', 'us.bea',
     'test:gdp:actual', 'v1', 'actual', '2026-04-29', '2026-Q1',
     2.1, 'percent', 'reported', '2026-04-29T16:30:00Z',
     '2026-04-29T17:00:00Z', repeat('1', 64)
   )
   returning observation_id into v_old_observation_id;
   insert into public.calendar_observations (
-    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    indicator_id, event_id, source_event_id, dataset_id, source_id, source_observation_id,
     source_version, observation_type, observation_date, reference_period,
     value, unit, value_status, source_published_at, retrieved_at, payload_hash
   )
   values (
-    v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+    v_indicator_id, v_event_id, 'bea:gross-domestic-product:2026:1',
+    'us.bea.release_schedule', 'us.bea',
     'test:gdp:actual', 'v2', 'actual', '2026-04-29', '2026-Q1',
     2.2, 'percent', 'reported', '2026-04-29T16:35:00Z',
     '2026-04-29T17:05:00Z', repeat('2', 64)
@@ -490,27 +707,30 @@ begin
   returning observation_id into v_new_observation_id;
 
   insert into public.calendar_observations (
-    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    indicator_id, event_id, source_event_id, dataset_id, source_id, source_observation_id,
     source_version, observation_type, observation_date, reference_period,
-    value, unit, value_status, retrieved_at, payload_hash
+    value, unit, value_status, source_metadata, source_published_at,
+    retrieved_at, payload_hash
   )
   values (
-    v_indicator_id, v_event_id, 'test.consensus.us', 'test.consensus',
+    v_indicator_id, v_event_id, 'vendor:gdp:2026',
+    'test.consensus.us', 'test.consensus',
     'test:gdp:consensus', 'v1', 'consensus', '2026-04-29', '2026-Q1',
     2.4, 'percent', 'reported',
     '{"forecast_provider":"Synthetic isolated test source"}'::jsonb,
-    '2026-04-29T17:06:00Z', repeat('3', 64)
+    '2026-04-29T17:06:00Z', '2026-04-29T17:07:00Z', repeat('3', 64)
   )
   returning observation_id into v_consensus_observation_id;
 
   begin
     insert into public.calendar_observations (
-      indicator_id, event_id, dataset_id, source_id, source_observation_id,
+      indicator_id, event_id, source_event_id, dataset_id, source_id, source_observation_id,
       source_version, observation_type, observation_date, reference_period,
       value, unit, value_status, retrieved_at, payload_hash
     )
     values (
-      v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+      v_indicator_id, v_event_id, 'bea:gross-domestic-product:2026:1',
+      'us.bea.release_schedule', 'us.bea',
       'test:gdp:wrong-period', 'v1', 'actual', '2026-04-29', '2026-Q2',
       10, 'percent', 'reported', now(), repeat('5', 64)
     );
@@ -524,12 +744,13 @@ begin
 
   begin
     insert into public.calendar_observations (
-      indicator_id, event_id, dataset_id, source_id, source_observation_id,
+      indicator_id, event_id, source_event_id, dataset_id, source_id, source_observation_id,
       source_version, observation_type, observation_date, reference_period,
       value, unit, value_status, retrieved_at, payload_hash
     )
     values (
-      v_other_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+      v_other_indicator_id, v_event_id, 'bea:gross-domestic-product:2026:1',
+      'us.bea.release_schedule', 'us.bea',
       'test:gdp:wrong-indicator', 'v1', 'actual', '2026-04-29', '2026-Q1',
       10, 'percent', 'reported', now(), repeat('6', 64)
     );
@@ -537,9 +758,45 @@ begin
   exception
     when others then
       if sqlerrm not like 'Observation dataset is not registered%'
-         and sqlerrm not like 'Observation indicator does not match%' then
+         and sqlerrm not like 'Observation indicator does not match%'
+         and sqlstate <> '23503' then
         raise;
       end if;
+  end;
+
+  begin
+    insert into public.calendar_observations (
+      indicator_id, event_id, source_event_id, dataset_id, source_id,
+      source_observation_id, source_version, observation_type,
+      observation_date, reference_period, value, unit, value_status,
+      retrieved_at, payload_hash
+    )
+    values (
+      v_indicator_id, v_event_id, 'bea:gross-domestic-product:2026:2',
+      'us.bea.release_schedule', 'us.bea', 'test:gdp:wrong-event-identity',
+      'v1', 'actual', '2026-04-29', '2026-Q1', 1.1, 'percent',
+      'reported', now(), repeat('4', 64)
+    );
+    raise exception 'Observation with another event identity was accepted';
+  exception
+    when foreign_key_violation then null;
+  end;
+  begin
+    insert into public.calendar_observations (
+      indicator_id, event_id, source_event_id, dataset_id, source_id,
+      source_observation_id, source_version, observation_type,
+      observation_date, reference_period, value, unit, value_status,
+      retrieved_at, payload_hash
+    )
+    values (
+      v_indicator_id, v_event_id, 'bea:gross-domestic-product:2026:1',
+      'us.bea.other-scope', 'us.bea', 'test:gdp:wrong-dataset-identity',
+      'v1', 'actual', '2026-04-29', '2026-Q1', 1.1, 'percent',
+      'reported', now(), repeat('5', 64)
+    );
+    raise exception 'Observation with another dataset identity was accepted';
+  exception
+    when foreign_key_violation then null;
   end;
 
   begin
@@ -593,23 +850,25 @@ begin
   end if;
 
   insert into public.calendar_observations (
-    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    indicator_id, event_id, source_event_id, dataset_id, source_id, source_observation_id,
     source_version, observation_type, observation_date, reference_period,
     value, unit, value_status, retrieved_at, payload_hash
   )
   values (
-    v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+    v_indicator_id, v_event_id, 'bea:gross-domestic-product:2026:1',
+    'us.bea.release_schedule', 'us.bea',
     'test:gdp:previous', 'previous-v1', 'previous', '2026-04-29', '2026-Q1',
     1.8, 'percent', 'reported', '2026-04-29T17:10:00Z', repeat('a', 64)
   )
   returning observation_id into v_wrong_type_observation_id;
   insert into public.calendar_observations (
-    indicator_id, event_id, dataset_id, source_id, source_observation_id,
+    indicator_id, event_id, source_event_id, dataset_id, source_id, source_observation_id,
     source_version, observation_type, observation_date, reference_period,
     value, unit, value_status, retrieved_at, payload_hash
   )
   values (
-    v_indicator_id, v_event_id, 'us.bea.release_schedule', 'us.bea',
+    v_indicator_id, v_event_id, 'bea:gross-domestic-product:2026:1',
+    'us.bea.release_schedule', 'us.bea',
     'test:gdp:revised-previous', 'v1', 'revised_previous', '2026-04-29',
     '2026-Q1', 1.7, 'percent', 'reported',
     '2026-04-29T17:12:00Z', repeat('c', 64)
@@ -656,6 +915,25 @@ begin
       v_old_observation_id, v_wrong_type_observation_id, now()
     );
     raise exception 'Revision with mismatched observation type was accepted';
+  exception
+    when others then
+      if sqlerrm not like 'Revision rows must share%' then
+        raise;
+      end if;
+  end;
+
+  begin
+    insert into public.calendar_observation_revisions (
+      indicator_id, dataset_id, source_id, source_observation_id,
+      observation_type, reference_period, previous_observation_id,
+      revised_observation_id, revision_timestamp
+    )
+    values (
+      v_indicator_id, 'us.bea.release_schedule', 'us.bea',
+      'test:gdp:actual', 'actual', '2026-Q1',
+      v_old_observation_id, v_cross_event_observation_id, now()
+    );
+    raise exception 'Revision connecting two calendar events was accepted';
   exception
     when others then
       if sqlerrm not like 'Revision rows must share%' then
@@ -779,6 +1057,73 @@ begin
     raise exception 'Consensus was misrepresented as an EconomicLab forecast';
   end if;
 
+  v_other_record := jsonb_set(v_other_record, '{retrievedAt}', to_jsonb(now()::text));
+  perform public.ingest_calendar_schedule(
+    'us.bea.release_schedule', jsonb_build_array(v_other_record), 1,
+    'scheduled_live', v_evidence
+  );
+  if (select dataset_status from public.calendar_source_datasets
+      where dataset_id = 'us.bea.release_schedule') <> 'operational'
+     or (select operational_datasets from public.api_calendar_status) <> 1
+     or not (select operational from public.api_calendar_countries
+             where country_code = 'US')
+     or not (select operational from public.api_calendar_sources
+             where dataset_id = 'us.bea.release_schedule') then
+    raise exception 'Source, country and overall operational status disagree after validated runs';
+  end if;
+
+  perform public.record_calendar_ingestion_failure(
+    'us.bea.release_schedule', 'isolated_test_failure',
+    'Synthetic failed scheduled run', 1, 0
+  );
+  if (select operational_datasets from public.api_calendar_status) <> 0
+     or (select operational from public.api_calendar_countries
+         where country_code = 'US')
+     or (select operational from public.api_calendar_sources
+         where dataset_id = 'us.bea.release_schedule') then
+    raise exception 'Failed latest scheduled ingestion retained operational status';
+  end if;
+  v_other_record := jsonb_set(v_other_record, '{retrievedAt}', to_jsonb(now()::text));
+  perform public.ingest_calendar_schedule(
+    'us.bea.release_schedule', jsonb_build_array(v_other_record), 1,
+    'scheduled_live', v_evidence
+  );
+  if (select operational_datasets from public.api_calendar_status) <> 1
+     or not (select operational from public.api_calendar_countries
+             where country_code = 'US') then
+    raise exception 'Validated ingestion did not restore fresh operational status';
+  end if;
+
+  update public.calendar_source_datasets
+  set last_success_at = now() - interval '2 days'
+  where dataset_id = 'us.bea.release_schedule';
+  if (select operational_datasets from public.api_calendar_status) <> 0
+     or (select operational from public.api_calendar_countries
+         where country_code = 'US')
+     or (select operational from public.api_calendar_sources
+         where dataset_id = 'us.bea.release_schedule')
+     or (select dataset_status from public.api_calendar_sources
+         where dataset_id = 'us.bea.release_schedule') <> 'stale' then
+    raise exception 'Stale persisted operational state was exposed as current';
+  end if;
+  update public.calendar_source_datasets
+  set last_success_at = now()
+  where dataset_id = 'us.bea.release_schedule';
+
+  update public.calendar_source_licenses
+  set expires_at = now() - interval '1 minute'
+  where dataset_id = 'us.bea.release_schedule' and is_current;
+  if (select permission_approved from public.api_calendar_sources
+      where dataset_id = 'us.bea.release_schedule')
+     or (select operational_datasets from public.api_calendar_status) <> 0
+     or (select operational from public.api_calendar_countries
+         where country_code = 'US') then
+    raise exception 'Expired permission remained operational in public status';
+  end if;
+  update public.calendar_source_licenses
+  set expires_at = null
+  where dataset_id = 'us.bea.release_schedule' and is_current;
+
   update public.calendar_source_licenses
   set revoked_at = now(),
       revoked_by = 'isolated-test-only',
@@ -787,8 +1132,16 @@ begin
   if exists (
     select 1 from public.api_calendar_sources
     where dataset_id = 'us.bea.release_schedule' and permission_approved
-  ) then
-    raise exception 'Revoked license still appears approved in the dataset API view';
+  ) or exists (
+    select 1 from public.api_calendar_sources
+    where dataset_id = 'us.bea.release_schedule' and operational
+  ) or exists (
+    select 1 from public.api_calendar_events
+    where event_id = v_event_id
+  ) or (select operational_datasets from public.api_calendar_status) <> 0
+    or (select operational from public.api_calendar_countries
+        where country_code = 'US') then
+    raise exception 'Revoked permission still publishes source or event data';
   end if;
   select count(*) into v_count
   from public.calendar_source_license_audit
@@ -815,11 +1168,13 @@ begin
     raise exception 'Deletion removed an event still shared with another dataset';
   exception
     when others then
-      if sqlerrm not like 'Shared event data must be reconciled%' then
+      if sqlerrm not like 'Shared event identities must be reconciled%' then
         raise;
       end if;
   end;
   delete from public.calendar_observations
+  where dataset_id = 'test.consensus.us' and event_id = v_event_id;
+  delete from public.calendar_event_source_identities
   where dataset_id = 'test.consensus.us' and event_id = v_event_id;
   perform public.purge_calendar_dataset(v_deletion_request_id);
   if exists (
@@ -868,6 +1223,52 @@ begin
   exception
     when insufficient_privilege then null;
   end;
+  begin
+    perform 1 from public.api_calendar_sources limit 1;
+    raise exception 'Anonymous role can read the source API view directly';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.internal_calendar_dataset_permissions limit 1;
+    raise exception 'Anonymous role can read private licence evidence';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_source_licenses limit 1;
+    raise exception 'Anonymous role can read the licence table';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_event_source_records limit 1;
+    raise exception 'Anonymous role can read raw source records';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule', '[]'::jsonb, 1, 'fixture', '{}'::jsonb
+    );
+    raise exception 'Anonymous role can execute calendar ingestion';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform public.record_calendar_ingestion_failure(
+      'us.bea.release_schedule', 'test', 'test', 1, 0
+    );
+    raise exception 'Anonymous role can execute failure logging';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform public.purge_calendar_dataset('00000000-0000-0000-0000-000000000000');
+    raise exception 'Anonymous role can execute administrative purge';
+  exception
+    when insufficient_privilege then null;
+  end;
 end;
 $$;
 reset role;
@@ -881,6 +1282,46 @@ begin
   exception
     when insufficient_privilege then null;
   end;
+  begin
+    perform 1 from public.internal_calendar_dataset_permissions limit 1;
+    raise exception 'Authenticated application role can read private licence evidence';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_source_licenses limit 1;
+    raise exception 'Authenticated role can read the licence table';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_event_source_records limit 1;
+    raise exception 'Authenticated role can read raw source records';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ingest_calendar_schedule(
+      'us.bea.release_schedule', '[]'::jsonb, 1, 'fixture', '{}'::jsonb
+    );
+    raise exception 'Authenticated role can execute calendar ingestion';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform public.record_calendar_ingestion_failure(
+      'us.bea.release_schedule', 'test', 'test', 1, 0
+    );
+    raise exception 'Authenticated role can execute failure logging';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform public.purge_calendar_dataset('00000000-0000-0000-0000-000000000000');
+    raise exception 'Authenticated role can execute administrative purge';
+  exception
+    when insufficient_privilege then null;
+  end;
 end;
 $$;
 reset role;
@@ -889,6 +1330,37 @@ set local role service_role;
 do $$
 begin
   perform 1 from public.api_calendar_status;
+  perform 1 from public.internal_calendar_dataset_permissions limit 1;
+  if not has_function_privilege(
+    current_user,
+    'public.ingest_calendar_schedule(text,jsonb,integer,public.calendar_run_mode,jsonb)',
+    'EXECUTE'
+  ) or not has_function_privilege(
+    current_user,
+    'public.record_calendar_ingestion_failure(text,text,text,integer,integer)',
+    'EXECUTE'
+  ) then
+    raise exception 'Worker role lacks required ingestion RPC permissions';
+  end if;
+  if has_function_privilege(
+    current_user,
+    'public.purge_calendar_dataset(uuid)',
+    'EXECUTE'
+  ) then
+    raise exception 'Worker role can execute administrative purge';
+  end if;
+  begin
+    perform 1 from public.calendar_source_licenses limit 1;
+    raise exception 'Worker role has direct permission-table access';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_event_source_records limit 1;
+    raise exception 'Worker role has direct raw source-record access';
+  exception
+    when insufficient_privilege then null;
+  end;
   begin
     perform 1 from public.calendar_events limit 1;
     raise exception 'Worker role has direct calendar base-table access';

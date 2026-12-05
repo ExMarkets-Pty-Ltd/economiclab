@@ -23,6 +23,28 @@ const IMPACTS = new Set(["low", "medium", "high", "unknown"]);
 const MAX_LIMIT = 100;
 const MAX_OFFSET = 1000000;
 const DAY_MS = 86400000;
+const PUBLIC_SOURCE_FIELDS = [
+  "source_id",
+  "dataset_id",
+  "data_scope",
+  "dataset_kind",
+  "dataset_status",
+  "operational",
+  "last_success_at",
+  "freshness_interval_seconds",
+  "country_code",
+  "country_name",
+  "currency_code",
+  "publisher",
+  "source_role",
+  "official_url",
+  "access_method",
+  "update_frequency_note",
+  "rate_limit_note",
+  "terms_url",
+  "attribution_text",
+  "permission_approved",
+];
 
 const CACHE = {
   registry: "public, max-age=300, s-maxage=900, stale-while-revalidate=300",
@@ -116,6 +138,12 @@ function paginationResponse(rows, total, { limit, offset }) {
   };
 }
 
+function projectPublicSources(rows) {
+  return rows.map((row) =>
+    Object.fromEntries(PUBLIC_SOURCE_FIELDS.map((field) => [field, row[field]])),
+  );
+}
+
 function cachePolicy(resource) {
   if (resource.includes("observation") || resource.includes("revision")) {
     return CACHE.observations;
@@ -171,7 +199,14 @@ function buildEventFilters(params) {
   return query;
 }
 
-async function listResource(env, resource, params, filters, dependencies) {
+async function listResource(
+  env,
+  resource,
+  params,
+  filters,
+  dependencies,
+  projectRows = (rows) => rows,
+) {
   const pagination = parsePagination(params);
   if (!pagination) {
     return errorResponse(400, "invalid_pagination", "Use limit 1–100 and a non-negative integer offset.");
@@ -190,7 +225,7 @@ async function listResource(env, resource, params, filters, dependencies) {
     200,
     {
       schemaVersion: "1.0",
-      ...paginationResponse(result.rows, result.total, pagination),
+      ...paginationResponse(projectRows(result.rows), result.total, pagination),
     },
     cachePolicy(resource),
   );
@@ -243,6 +278,7 @@ async function handleRoute(request, env, route, dependencies) {
         new URLSearchParams("limit=100"),
         { select: "*", order: "source_id.asc", limit: 100, offset: 0 },
         dependencies,
+        projectPublicSources,
       );
     case "indicators": {
       const allowed = new Set(["country", "currency", "category", "limit", "offset"]);

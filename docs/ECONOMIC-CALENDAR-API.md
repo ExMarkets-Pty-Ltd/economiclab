@@ -1,6 +1,6 @@
 # EconomicLab Independent Economic Calendar API
 
-**Review date:** 2026-12-04
+**Review date:** 2026-12-05
 
 **Scope:** Public EconomicLab website only. The calendar database and API are separate from `app.economiclab.co.za`. This document describes the API foundation and official-source research. No database was provisioned, migration applied, paid service purchased, or deployment performed.
 
@@ -67,20 +67,22 @@ The migration separates stable entities from source observations and immutable v
 
 - `calendar_countries`: initial 10 economies and display timezone.
 - `calendar_sources` and `calendar_source_datasets`: distinguish official publishers from exact, individually registered data scopes. Connector lifecycle, endpoint, freshness, and event-metadata authority are dataset-specific.
-- `calendar_source_licenses`: one current permission record per dataset, with terms/evidence URLs, evidence note, attribution, verification identity/date, review/expiry dates, and revocation fields. Approval requires verifiable evidence; revocations are audited and immediately invalidate API permission checks.
+- `calendar_source_licenses`: one current permission record per dataset, with separate storage, public-display, API-redistribution and AI-use permissions; terms/evidence URLs, private evidence notes, attribution, verification identity/date, review/expiry dates, and revocation fields. Approval requires verifiable evidence; revocations are audited and immediately invalidate API permission checks.
 - `calendar_indicators` and `calendar_indicator_sources`: canonical series IDs linked to exact provider datasets and observation roles (official, consensus, or EconomicLab forecast).
 - `calendar_events`: stable EconomicLab event UUID and canonical key, country, optional indicator, name, category, impact, and the dataset that supplied canonical metadata.
 - `calendar_event_source_identities`: exact dataset/source-event identity mapping. A composite foreign key prevents a schedule or source record from claiming another dataset's source/event identity.
 - `calendar_event_source_records`: source payload and normalized payload with retrieval time, run ID and hash.
 - `calendar_event_schedules`: append-only schedule versions; preserves source date/time text, timezone/offset, UTC timestamp only when resolvable, time precision, source link, publication time and status.
 - `calendar_observations`: immutable actual, consensus, previous, revised-previous and EconomicLab forecast observations. Numeric values are allowed only for `reported` status; all non-reported statuses require a null value.
-- `calendar_observation_revisions`: links superseded and revised observations and validates identical indicator, dataset/source identity, observation type, date and reference period.
+- `calendar_observation_revisions`: links superseded and revised observations and validates identical event, indicator, dataset/source identity, observation type, date and reference period.
 - `calendar_ingestion_runs`, `calendar_ingestion_errors`, and `calendar_data_quality_checks`: run outcomes, retries, source freshness and validation evidence.
 - `calendar_data_deletion_requests` and `calendar_data_deletion_audit`: operator-approved, dataset-scoped purges. Shared event data must be reconciled first. Minimal deletion audit metadata is retained only when the source's terms permit it; otherwise related ingestion records and request details are scrubbed.
 
 Schedule and observation versions reject updates at the database layer; a correction is inserted as a new version and linked as a revision. Deletion remains available to operators if a source licence requires removal. `scheduled_at_utc` is nullable. Date-only releases stay date-only. Times without a documented timezone/offset are preserved as source-local time and are not converted by guessing. Source impact is `unknown` unless a source provides it; local keyword heuristics are not used in this new API.
 
 Actuals, consensus, previous values, revised previous values and EconomicLab forecasts are separate types. Consensus requires a source/provider identity; EconomicLab forecasts require a model identity. No forecast values are seeded.
+
+Every event-linked observation must carry a source event identity that maps to the same event and dataset. Consensus observations therefore require an explicit provider-to-event mapping; they cannot be attached to a calendar event by indicator or recency alone. Revision records must link observations for the same event as well as the same indicator, dataset/source identity, type, date and reference period.
 
 The BEA release schedule does not provide a permanent event identifier in the reviewed payload. Its adapter uses a BEA-specific, bounded key formed from normalized release name, calendar year and within-year occurrence ordinal; a date move within the same occurrence keeps the identity and creates a new schedule version. This avoids global title matching. If BEA inserts/reorders same-name occurrences or moves a release across years, the ordinal key may change; those cases need operator review rather than fuzzy merging. No ingestion may overwrite existing canonical event metadata: only a dataset explicitly authorized to create canonical metadata can create an event, and subsequent source records only add identity/payload/schedule history. Cross-provider event linking remains a curated operation, not a global name match.
 
@@ -93,20 +95,22 @@ All endpoints are GET-only, versioned under `/v1`, return JSON with `schemaVersi
 | `GET /v1/calendar/events` | Filters: `country`, `currency`, `from`, `to`, `category`, `impact`, `status`; pagination `limit` (1–100, default 50) and `offset`. Date range is inclusive and capped at 366 days. |
 | `GET /v1/calendar/events/{event_id}` | Returns one canonical event or 404. |
 | `GET /v1/calendar/countries` | Country/currency/timezone and live operational status. A country becomes operational only when a source has passed a live connector run and has a fresh success. |
-| `GET /v1/calendar/sources` | One row per registered dataset scope, including connector lifecycle and that dataset's own evidence, attribution, review/expiry and permission states. It never presents one scope's approval as source-wide permission. |
+| `GET /v1/calendar/sources` | One row per registered dataset scope with safe source metadata, attribution and current operational/permission flags. Private evidence URLs/notes, verifier identity, revocation reasons and raw source payloads are not included. It never presents one scope's approval as source-wide permission. |
 | `GET /v1/indicators` | Optional country/currency/category filters and pagination. |
 | `GET /v1/indicators/{indicator_id}` | One canonical indicator or 404. |
 | `GET /v1/indicators/{indicator_id}/observations` | Optional date/type filters and pagination. |
 | `GET /v1/indicators/{indicator_id}/revisions` | Immutable revision links and old/new values. |
 | `GET /v1/status` | Registry, source, event, indicator and ingestion freshness counts; `no-store`. |
 
-Unknown/duplicate filters, invalid dates, reversed/oversized date ranges, invalid UUIDs and out-of-range pagination return 400 before database access. Event `from`/`to` use inclusive normalized scheduled dates; exact timestamps are indexed by their UTC date while date-only events retain the source date. The API returns 503 when the separate database is unconfigured or unavailable. It never substitutes static/sample data. Events, observations, source permissions, country operational flags and status use `no-store` so stale edge responses cannot outlive a permission revocation. The stable indicator registry remains cacheable.
+Unknown/duplicate filters, invalid dates, reversed/oversized date ranges, invalid UUIDs and out-of-range pagination return 400 before database access. Event `from`/`to` use inclusive normalized scheduled dates; exact timestamps are indexed by their UTC date while date-only events retain the source date and have no inferred time or timezone. The API returns 503 when the separate database is unconfigured or unavailable. It never substitutes static/sample data. Events, observations, source permissions, country operational flags and status use `no-store` so stale edge responses cannot outlive a permission revocation. The stable indicator registry remains cacheable.
+
+The public source endpoint reads only the deliberately safe `api_calendar_sources` view and applies a Worker-side field allowlist as a second boundary. Private licence evidence is available only through `internal_calendar_dataset_permissions` to the server-side service role; raw source records and base tables are not granted to API roles. AI-use permission is independent of API redistribution. There is no EconomicLab AI consumer or AI API: EconomicLab AI access is disabled until a separately authorized interface is implemented. An API approval does not approve EconomicLab AI use or model training; third-party customer use remains subject to their own rights and applicable API terms.
 
 ## Ingestion and operation
 
-`worker/calendar/ingestion.mjs` provides a three-attempt exponential backoff with jitter and partial-source isolation. The first independent adapter is BEA's official release-date JSON, producing schedule-only records with unknown impact and null figures. The source is not active by default. Each response carries a SHA-256 digest, exact endpoint, HTTP status, receipt time, record count and adapter version; the database checks this evidence, rejects empty/fixture batches and verifies rights for the exact `dataset_id`.
+`worker/calendar/ingestion.mjs` provides a three-attempt exponential backoff with jitter and partial-source isolation. The first independent adapter is BEA's official release-date JSON, producing schedule-only records with unknown impact and null figures. The source is not active by default. The Worker hashes the exact response bytes returned by `fetch`, then submits the digest and a bounded base64 copy of those bytes. The database decodes and hashes those bytes again, and checks endpoint, HTTP status, receipt time, record count and adapter version against the exact dataset. The base64 body is removed before evidence is persisted. The database trusts the private Worker/service-role boundary for the assertion that the bytes came from a live HTTP response and that parsed records correspond to that response; a digest by itself is not proof of origin. SQL/JavaScript test fixtures are synthetic and never establish live connector status.
 
-The scheduled Worker handler is present, and the migration provides a transactional persistence RPC that writes source payloads, stable event/source identity, schedule versions and ingestion-run counts. The RPC refuses disabled/unimplemented datasets, empty or fixture runs, missing live-response evidence, and any dataset without current approved storage, public-display and API-redistribution permissions. The first successful persisted live run marks the dataset `live_tested`; `operational` requires at least two successful, non-empty, persisted scheduled live runs. Country/API operational flags additionally require fresh scheduled ingestion and current dataset permissions. Failures have a separate logging RPC.
+The scheduled Worker handler is present, and the migration provides a transactional persistence RPC that writes source payloads, stable event/source identity, schedule versions and ingestion-run counts. The RPC refuses disabled/unimplemented datasets, empty or fixture runs, missing/mismatched response evidence, and any dataset without current approved storage, public-display and API-redistribution permissions. The first successful persisted live run marks the dataset `live_tested`; `operational` requires at least two successful, non-empty, persisted scheduled live runs inside the dataset's freshness interval. Public source, country and overall operational status share one health calculation and require current dataset permissions plus a fresh latest scheduled run; a later failed run immediately invalidates current operational status, and an outdated persisted `operational` label is returned as `stale`. Failures have a separate logging RPC.
 
 The migration also provides an operator-only purge function. Create and approve a dataset-scoped deletion request through a controlled database-operator workflow, document the retention basis, and explicitly decide whether minimal audit metadata may be retained. The Worker service role cannot execute the purge function.
 
@@ -118,7 +122,7 @@ No cron expression is enabled in `wrangler.jsonc`; do not enable one until the d
 
 - The Worker reads `PUBLIC_CALENDAR_DATABASE_URL` and `PUBLIC_CALENDAR_DATABASE_SERVICE_ROLE_KEY` only in server-side environment bindings. Never put the key in frontend assets, a checked-in config file, or logs.
 - Use a newly provisioned Supabase project dedicated to the public website. Do not use any URL or credential from `app.economiclab.co.za`.
-- The migration enables RLS and explicitly revokes base-table access from `anon`, `authenticated`, and the Worker service role. It grants the Worker `SELECT` only on the API views and execution only on ingestion/failure RPCs. The purge function is operator-only. API access is through the Worker only.
+- The migration enables RLS and explicitly revokes base-table access from `anon`, `authenticated`, and the Worker service role. It grants the Worker `SELECT` on the safe API views and the private permission view needed by ingestion, and execution only on ingestion/failure RPCs. The purge function is operator-only. API access is through the Worker only.
 - Requests are read-only; query values are allowlisted/validated and pagination is bounded. Upstream and database failures are logged without returning database bodies, secrets, or provider credentials.
 - This public API foundation does not enable broad CORS. Same-origin website calls need no CORS; public cross-origin access requires a separate explicit decision and abuse/rate-limit policy.
 - Configure Cloudflare rate limits and secrets only after approval. No secrets, database, deployment, cron trigger, production setting, or DNS record was created or changed.
@@ -142,7 +146,7 @@ No cron expression is enabled in `wrangler.jsonc`; do not enable one until the d
 - `worker/functions/index.mjs` and `worker/index.mjs` — additive Worker routing and scheduled-handler entry point.
 - `supabase/migrations/20261204120000_create_independent_calendar.sql` — prepared, **unapplied** independent schema and permission-gated persistence functions.
 - `test/calendar-api.test.mjs` — API validation, security, source registry, normalization, license gating, retry and partial-outage tests.
-- `supabase/tests/economic_calendar.sql` — unapplied-database integration checks for permission gates, duplicate schedules, schedule history, missing values and observation revisions. It was not run because no database was provisioned.
+- `supabase/tests/economic_calendar.sql` — isolated-database integration checks for permissions, evidence hashes, source/run/event identities, date-only constraints, revisions, operational status, retention and role grants. It was not executed: no isolated PostgreSQL database was available, and no database was provisioned or contacted.
 
 ## Official references reviewed
 

@@ -3,6 +3,41 @@ import { normalizeScheduleRecord } from "../normalize.mjs";
 
 export const BEA_RELEASES_URL = "https://apps.bea.gov/API/signup/release_dates.json";
 export const BEA_DATASET_ID = "us.bea.release_schedule";
+const MAX_RESPONSE_BODY_BYTES = 5 * 1024 * 1024;
+
+async function readBoundedResponse(response) {
+  const contentLength = response.headers.get("content-length");
+  if (/^\d+$/.test(contentLength ?? "") && Number(contentLength) > MAX_RESPONSE_BODY_BYTES) {
+    throw new Error("BEA release schedule response body exceeds the allowed size.");
+  }
+  if (!response.body) {
+    throw new Error("BEA release schedule response has no body.");
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BODY_BYTES) {
+        await reader.cancel();
+        throw new Error("BEA release schedule response body exceeds the allowed size.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
 
 function slug(value) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -101,7 +136,11 @@ export async function fetchBeaSchedule(dependencies = {}) {
   if (!response.ok) {
     throw new Error(`BEA release schedule request returned HTTP ${response.status}.`);
   }
-  const body = await response.text();
+  const bodyBytes = await readBoundedResponse(response);
+  if (!bodyBytes.length) {
+    throw new Error("BEA release schedule response body has an invalid size.");
+  }
+  const body = new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes);
   let payload;
   try {
     payload = JSON.parse(body);
@@ -116,13 +155,14 @@ export async function fetchBeaSchedule(dependencies = {}) {
   if (!records.length) {
     throw new Error("BEA release schedule contained no usable schedule records.");
   }
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(body),
-  );
+  const digest = await crypto.subtle.digest("SHA-256", bodyBytes);
   const bodySha256 = [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
+  let binaryBody = "";
+  for (let offset = 0; offset < bodyBytes.length; offset += 0x8000) {
+    binaryBody += String.fromCharCode(...bodyBytes.subarray(offset, offset + 0x8000));
+  }
   return {
     records,
     evidence: {
@@ -131,6 +171,7 @@ export async function fetchBeaSchedule(dependencies = {}) {
       httpStatus: response.status,
       receivedAt: retrievedAt,
       bodySha256,
+      responseBodyBase64: btoa(binaryBody),
       recordCount: records.length,
       adapterVersion: "bea-release-schedule-v1",
     },

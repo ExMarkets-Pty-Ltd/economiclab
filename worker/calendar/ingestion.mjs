@@ -10,6 +10,8 @@ export const ADAPTERS = new Map([[BEA_DATASET_ID, fetchBeaSchedule]]);
 const MAX_ATTEMPTS = 3;
 const BASE_RETRY_MS = 1000;
 const MAX_RETRY_MS = 60000;
+const MAX_RESPONSE_BODY_BYTES = 5 * 1024 * 1024;
+const MAX_RESPONSE_BODY_BASE64_LENGTH = 6990508;
 
 function readPermission(permissions, camelCase, snakeCase) {
   return permissions?.[camelCase] ?? permissions?.[snakeCase] ?? null;
@@ -63,6 +65,7 @@ export function isPublicIngestionAllowed(permissions, now = new Date()) {
     typeof evidenceNote === "string" &&
     evidenceNote.trim() &&
     Number.isFinite(Date.parse(verifiedAt)) &&
+    Date.parse(verifiedAt) <= now.getTime() &&
     typeof verifiedBy === "string" &&
     verifiedBy.trim() &&
     typeof attribution === "string" &&
@@ -74,7 +77,7 @@ export function isPublicIngestionAllowed(permissions, now = new Date()) {
   );
 }
 
-function validateAdapterResult(result) {
+async function validateAdapterResult(result) {
   if (!result || typeof result !== "object" || !Array.isArray(result.records)) {
     throw new TypeError("Source adapter must return records and live response evidence.");
   }
@@ -82,6 +85,8 @@ function validateAdapterResult(result) {
     throw new TypeError("Source adapter returned an empty live dataset.");
   }
   const evidence = result.evidence;
+  const receivedAtMs = Date.parse(evidence?.receivedAt);
+  const nowMs = Date.now();
   if (
     !evidence ||
     evidence.origin !== "live" ||
@@ -89,13 +94,36 @@ function validateAdapterResult(result) {
     !Number.isInteger(evidence.httpStatus) ||
     evidence.httpStatus < 200 ||
     evidence.httpStatus >= 300 ||
-    !Number.isFinite(Date.parse(evidence.receivedAt)) ||
-    !/^[a-f0-9]{64}$/i.test(evidence.bodySha256 ?? "") ||
+    !Number.isFinite(receivedAtMs) ||
+    receivedAtMs > nowMs + 5 * 60 * 1000 ||
+    receivedAtMs < nowMs - 30 * 60 * 1000 ||
+    !/^[a-f0-9]{64}$/.test(evidence.bodySha256 ?? "") ||
+    typeof evidence.responseBodyBase64 !== "string" ||
+    evidence.responseBodyBase64.length === 0 ||
+    evidence.responseBodyBase64.length > MAX_RESPONSE_BODY_BASE64_LENGTH ||
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+      evidence.responseBodyBase64,
+    ) ||
     evidence.recordCount !== result.records.length ||
     typeof evidence.adapterVersion !== "string" ||
     !evidence.adapterVersion.trim()
   ) {
     throw new TypeError("Source adapter returned invalid or non-live response evidence.");
+  }
+  const bodyBytes = Uint8Array.from(
+    atob(evidence.responseBodyBase64),
+    (character) => character.charCodeAt(0),
+  );
+  const digest = await crypto.subtle.digest("SHA-256", bodyBytes);
+  const calculatedHash = [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  if (
+    bodyBytes.length < 1 ||
+    bodyBytes.length > MAX_RESPONSE_BODY_BYTES ||
+    calculatedHash !== evidence.bodySha256.toLowerCase()
+  ) {
+    throw new TypeError("Source adapter response body hash does not match the fetched bytes.");
   }
   return result;
 }
@@ -112,7 +140,7 @@ export async function executeAdapterWithRetry(
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      const result = validateAdapterResult(await adapter(context));
+      const result = await validateAdapterResult(await adapter(context));
       return {
         status: "succeeded",
         attempts: attempt,
@@ -169,7 +197,7 @@ export async function runCalendarIngestion(env = {}, dependencies = {}) {
   const datasetIds = [...ADAPTERS.keys()];
   const sourceResults = await selectCalendarRows(
     env,
-    "api_calendar_sources",
+    "internal_calendar_dataset_permissions",
     {
       select: [
         "source_id",

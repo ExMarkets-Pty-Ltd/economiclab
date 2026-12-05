@@ -48,6 +48,15 @@ export function normalizeScheduleRecord(record, retrievedAt = new Date().toISOSt
   if (!PRECISIONS.has(timePrecision) || !IMPACTS.has(impact) || !STATUSES.has(status)) {
     throw new TypeError("Schedule record contains an unsupported classification.");
   }
+  if (
+    timePrecision === "date" &&
+    (record.scheduledAtUtc != null ||
+      record.sourceLocalTime != null ||
+      record.sourceTimezone != null ||
+      record.sourceUtcOffset != null)
+  ) {
+    throw new TypeError("Date-only schedules cannot include a time or timezone.");
+  }
 
   const sourceUrl = record.officialSourceUrl ?? null;
   if (sourceUrl !== null) {

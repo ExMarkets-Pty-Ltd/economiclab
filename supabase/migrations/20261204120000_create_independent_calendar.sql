@@ -297,6 +297,11 @@ create trigger calendar_source_license_no_delete
 before delete on public.calendar_source_licenses
 for each row execute function public.prevent_calendar_license_delete();
 
+comment on table public.calendar_source_licenses is
+  'Private evidence of dataset permissions; retained across dataset content purges as compliance provenance.';
+comment on table public.calendar_source_license_audit is
+  'Private append-only permission history; retained across dataset content purges to substantiate historical rights decisions.';
+
 create table public.calendar_indicators (
   indicator_id uuid primary key default gen_random_uuid(),
   stable_key text not null unique,
@@ -569,8 +574,8 @@ create table public.calendar_ingestion_errors (
 
 create table public.calendar_data_quality_checks (
   check_id uuid primary key default gen_random_uuid(),
-  dataset_id text references public.calendar_source_datasets(dataset_id),
-  source_id text references public.calendar_sources(source_id),
+  dataset_id text not null,
+  source_id text not null,
   event_id uuid references public.calendar_events(event_id) on delete set null,
   observation_id uuid references public.calendar_observations(observation_id) on delete set null,
   check_name text not null,
@@ -578,11 +583,50 @@ create table public.calendar_data_quality_checks (
   severity text not null check (severity in ('info', 'low', 'medium', 'high', 'critical')),
   details jsonb not null default '{}'::jsonb,
   checked_at timestamptz not null default now(),
-  check (num_nonnulls(event_id, observation_id) <= 1)
+  check (num_nonnulls(event_id, observation_id) <= 1),
+  foreign key (dataset_id, source_id)
+    references public.calendar_source_datasets(dataset_id, source_id)
 );
 
 create index calendar_data_quality_checks_checked
   on public.calendar_data_quality_checks(checked_at desc);
+
+create function public.validate_calendar_data_quality_check()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  if new.event_id is not null and not exists (
+    select 1
+    from public.calendar_event_source_identities i
+    where i.dataset_id = new.dataset_id
+      and i.source_id = new.source_id
+      and i.event_id = new.event_id
+  ) then
+    raise exception 'Data-quality event does not belong to its dataset and source';
+  end if;
+
+  if new.observation_id is not null and not exists (
+    select 1
+    from public.calendar_observations o
+    where o.observation_id = new.observation_id
+      and o.dataset_id = new.dataset_id
+      and o.source_id = new.source_id
+  ) then
+    raise exception 'Data-quality observation does not belong to its dataset and source';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger calendar_data_quality_check_validate
+before insert or update on public.calendar_data_quality_checks
+for each row execute function public.validate_calendar_data_quality_check();
+
+comment on table public.calendar_data_quality_checks is
+  'Dataset-scoped validation details; removed with the associated dataset during an approved purge.';
 
 create table public.calendar_data_deletion_requests (
   request_id uuid primary key default gen_random_uuid(),
@@ -618,6 +662,11 @@ create table public.calendar_data_deletion_audit (
   deleted_observations integer not null,
   deleted_revisions integer not null,
   deleted_events integer not null,
+  deleted_event_identities integer not null,
+  deleted_indicator_sources integer not null,
+  deleted_quality_checks integer not null,
+  deleted_ingestion_errors integer not null,
+  deleted_ingestion_runs integer not null,
   retention_basis text not null,
   completed_at timestamptz not null default now()
 );
@@ -1560,16 +1609,22 @@ security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 declare
+  v_dataset public.calendar_source_datasets%rowtype;
   v_source_id text;
   v_run_id uuid;
   v_retry_at timestamptz;
 begin
-  select source_id into v_source_id
+  select * into v_dataset
   from public.calendar_source_datasets
-  where dataset_id = p_dataset_id;
+  where dataset_id = p_dataset_id
+  for update;
   if not found then
     raise exception 'Dataset is not registered';
   end if;
+  if v_dataset.dataset_status = 'disabled' then
+    raise exception 'Disabled dataset cannot record ingestion failures';
+  end if;
+  v_source_id := v_dataset.source_id;
   v_retry_at := clock_timestamp() + make_interval(secs => greatest(0, p_retry_after_seconds));
   insert into public.calendar_ingestion_runs (
     dataset_id, source_id, run_mode, status, attempt, started_at, finished_at,
@@ -1600,27 +1655,77 @@ set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_request public.calendar_data_deletion_requests%rowtype;
+  v_audit public.calendar_data_deletion_audit%rowtype;
+  v_dataset public.calendar_source_datasets%rowtype;
   v_event_ids uuid[];
   v_deleted_source_records integer;
   v_deleted_schedules integer;
   v_deleted_observations integer;
   v_deleted_revisions integer;
   v_deleted_events integer;
+  v_deleted_event_identities integer;
+  v_deleted_indicator_sources integer;
+  v_deleted_quality_checks integer;
+  v_deleted_ingestion_errors integer;
+  v_deleted_ingestion_runs integer;
 begin
   select * into v_request
   from public.calendar_data_deletion_requests
   where request_id = p_request_id
   for update;
-  if not found or v_request.status <> 'approved' then
+  if not found then
+    raise exception 'Only an approved deletion request can be executed';
+  end if;
+  if v_request.status = 'completed' then
+    select * into v_audit
+    from public.calendar_data_deletion_audit
+    where request_id = p_request_id;
+    if found then
+      return jsonb_build_object(
+        'status', 'already_completed',
+        'auditRetained', true,
+        'sourceRecordsDeleted', v_audit.deleted_source_records,
+        'schedulesDeleted', v_audit.deleted_schedules,
+        'observationsDeleted', v_audit.deleted_observations,
+        'revisionsDeleted', v_audit.deleted_revisions,
+        'eventsDeleted', v_audit.deleted_events,
+        'eventIdentitiesDeleted', v_audit.deleted_event_identities,
+        'indicatorSourcesDeleted', v_audit.deleted_indicator_sources,
+        'qualityChecksDeleted', v_audit.deleted_quality_checks,
+        'ingestionErrorsDeleted', v_audit.deleted_ingestion_errors,
+        'ingestionRunsDeleted', v_audit.deleted_ingestion_runs
+      );
+    end if;
+    return jsonb_build_object(
+      'status', 'already_completed',
+      'auditRetained', false
+    );
+  end if;
+  if v_request.status <> 'approved' then
     raise exception 'Only an approved deletion request can be executed';
   end if;
   if v_request.dataset_id is null then
     raise exception 'Approved deletion request has no dataset scope';
   end if;
 
-  select array_agg(i.event_id) into v_event_ids
-  from public.calendar_event_source_identities i
-  where i.dataset_id = v_request.dataset_id;
+  select * into v_dataset
+  from public.calendar_source_datasets
+  where dataset_id = v_request.dataset_id
+  for update;
+  if not found then
+    raise exception 'Dataset registry entry is missing';
+  end if;
+
+  select array_agg(owned_events.event_id) into v_event_ids
+  from (
+    select i.event_id
+    from public.calendar_event_source_identities i
+    where i.dataset_id = v_request.dataset_id
+    union
+    select e.event_id
+    from public.calendar_events e
+    where e.metadata_dataset_id = v_request.dataset_id
+  ) owned_events;
 
   if v_event_ids is not null and exists (
     select 1 from public.calendar_event_source_identities i
@@ -1635,8 +1740,28 @@ begin
     raise exception 'Other-dataset observations must be reconciled before event deletion';
   end if;
 
+  delete from public.calendar_data_quality_checks q
+  where q.dataset_id = v_request.dataset_id
+     or q.event_id = any(v_event_ids)
+     or q.observation_id in (
+       select o.observation_id
+       from public.calendar_observations o
+       where o.dataset_id = v_request.dataset_id
+     );
+  get diagnostics v_deleted_quality_checks = row_count;
+
   delete from public.calendar_observation_revisions
-  where dataset_id = v_request.dataset_id;
+  where dataset_id = v_request.dataset_id
+     or previous_observation_id in (
+       select o.observation_id
+       from public.calendar_observations o
+       where o.dataset_id = v_request.dataset_id
+     )
+     or revised_observation_id in (
+       select o.observation_id
+       from public.calendar_observations o
+       where o.dataset_id = v_request.dataset_id
+     );
   get diagnostics v_deleted_revisions = row_count;
 
   delete from public.calendar_observations
@@ -1653,6 +1778,7 @@ begin
 
   delete from public.calendar_event_source_identities
   where dataset_id = v_request.dataset_id;
+  get diagnostics v_deleted_event_identities = row_count;
 
   if v_event_ids is not null then
     delete from public.calendar_events
@@ -1662,6 +1788,37 @@ begin
   else
     v_deleted_events := 0;
   end if;
+
+  delete from public.calendar_indicator_sources
+  where dataset_id = v_request.dataset_id;
+  get diagnostics v_deleted_indicator_sources = row_count;
+
+  delete from public.calendar_ingestion_errors
+  where dataset_id = v_request.dataset_id;
+  get diagnostics v_deleted_ingestion_errors = row_count;
+
+  delete from public.calendar_ingestion_runs
+  where dataset_id = v_request.dataset_id;
+  get diagnostics v_deleted_ingestion_runs = row_count;
+
+  delete from public.calendar_data_deletion_audit a
+  using public.calendar_data_deletion_requests r
+  where a.request_id = r.request_id
+    and r.dataset_id = v_request.dataset_id
+    and not r.audit_retention_permitted;
+
+  update public.calendar_data_deletion_requests
+  set status = case when status = 'approved' then 'denied' else status end,
+      dataset_id = null,
+      requested_by = null,
+      reason = null,
+      retention_basis = null,
+      approved_by = null,
+      approved_at = null,
+      denied_reason = null
+  where dataset_id = v_request.dataset_id
+    and request_id <> p_request_id
+    and not audit_retention_permitted;
 
   update public.calendar_source_datasets
   set dataset_status = 'disabled',
@@ -1673,18 +1830,17 @@ begin
     insert into public.calendar_data_deletion_audit (
       request_id, dataset_id, completed_by, deleted_source_records,
       deleted_schedules, deleted_observations, deleted_revisions,
-      deleted_events, retention_basis
+      deleted_events, deleted_event_identities, deleted_indicator_sources,
+      deleted_quality_checks,
+      deleted_ingestion_errors, deleted_ingestion_runs, retention_basis
     )
     values (
       p_request_id, v_request.dataset_id, session_user::text, v_deleted_source_records,
       v_deleted_schedules, v_deleted_observations, v_deleted_revisions,
-      v_deleted_events, v_request.retention_basis
+      v_deleted_events, v_deleted_event_identities, v_deleted_indicator_sources,
+      v_deleted_quality_checks,
+      v_deleted_ingestion_errors, v_deleted_ingestion_runs, v_request.retention_basis
     );
-  else
-    delete from public.calendar_ingestion_errors
-    where dataset_id = v_request.dataset_id;
-    delete from public.calendar_ingestion_runs
-    where dataset_id = v_request.dataset_id;
   end if;
 
   update public.calendar_data_deletion_requests
@@ -1694,7 +1850,8 @@ begin
       requested_by = case when audit_retention_permitted then requested_by else null end,
       reason = case when audit_retention_permitted then reason else null end,
       retention_basis = case when audit_retention_permitted then retention_basis else null end,
-      approved_by = case when audit_retention_permitted then approved_by else null end
+      approved_by = case when audit_retention_permitted then approved_by else null end,
+      denied_reason = case when audit_retention_permitted then denied_reason else null end
   where request_id = p_request_id;
 
   return jsonb_build_object(
@@ -1703,6 +1860,11 @@ begin
     'schedulesDeleted', v_deleted_schedules,
     'observationsDeleted', v_deleted_observations,
     'revisionsDeleted', v_deleted_revisions,
+    'eventIdentitiesDeleted', v_deleted_event_identities,
+    'indicatorSourcesDeleted', v_deleted_indicator_sources,
+    'qualityChecksDeleted', v_deleted_quality_checks,
+    'ingestionErrorsDeleted', v_deleted_ingestion_errors,
+    'ingestionRunsDeleted', v_deleted_ingestion_runs,
     'eventsDeleted', v_deleted_events,
     'auditRetained', v_request.audit_retention_permitted
   );
@@ -1886,6 +2048,7 @@ revoke all on function public.prevent_calendar_license_delete() from public, ano
 revoke all on function public.reject_calendar_history_update() from public, anon, authenticated, service_role;
 revoke all on function public.validate_calendar_observation() from public, anon, authenticated, service_role;
 revoke all on function public.validate_calendar_observation_revision() from public, anon, authenticated, service_role;
+revoke all on function public.validate_calendar_data_quality_check() from public, anon, authenticated, service_role;
 revoke all on function public.ingest_calendar_schedule(text, jsonb, integer, public.calendar_run_mode, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.record_calendar_ingestion_failure(text, text, text, integer, integer) from public, anon, authenticated, service_role;
 revoke all on function public.purge_calendar_dataset(uuid) from public, anon, authenticated, service_role;

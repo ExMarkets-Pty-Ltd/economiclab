@@ -2,6 +2,26 @@
 -- These fixtures do not establish live connector status or real reuse permission.
 begin;
 
+create function public.test_fail_calendar_purge_completion()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  if new.status = 'completed' and new.reason = 'Test dataset cleanup' then
+    raise exception 'Forced purge failure for rollback test';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger test_calendar_purge_completion_failure
+before update on public.calendar_data_deletion_requests
+for each row execute function public.test_fail_calendar_purge_completion();
+
+revoke all on function public.test_fail_calendar_purge_completion()
+from public, anon, authenticated, service_role;
+
 do $$
 declare
   v_record jsonb;
@@ -10,6 +30,7 @@ declare
   v_other_indicator_id uuid;
   v_event_id uuid;
   v_other_event_id uuid;
+  v_owned_event_without_identity_id uuid;
   v_run_id uuid;
   v_other_run_id uuid;
   v_other_source_run_id uuid;
@@ -22,6 +43,9 @@ declare
   v_cross_event_observation_id uuid;
   v_consensus_observation_id uuid;
   v_deletion_request_id uuid;
+  v_unretained_deletion_request_id uuid;
+  v_related_deletion_request_id uuid;
+  v_purge_result jsonb;
   v_actual numeric;
   v_consensus numeric;
   v_previous numeric;
@@ -1153,6 +1177,56 @@ begin
     raise exception 'Permission approval and revocation were not audited';
   end if;
 
+  insert into public.calendar_data_quality_checks (
+    dataset_id, source_id, event_id, check_name, status, severity, details
+  )
+  values (
+    'us.bea.release_schedule', 'us.bea', v_event_id,
+    'test-event-quality-check', 'warning', 'medium',
+    '{"privateSourceDetail":"purge-this-event-check"}'::jsonb
+  );
+  insert into public.calendar_data_quality_checks (
+    dataset_id, source_id, observation_id, check_name, status, severity, details
+  )
+  values (
+    'us.bea.release_schedule', 'us.bea', v_old_observation_id,
+    'test-observation-quality-check', 'failed', 'high',
+    '{"privateSourceDetail":"purge-this-observation-check"}'::jsonb
+  );
+
+  insert into public.calendar_events (
+    canonical_key, country_code, indicator_id, event_name, category,
+    metadata_dataset_id
+  )
+  values (
+    'test:owned-event-without-identity', 'US', v_indicator_id,
+    'Owned event without source identity', 'growth', 'us.bea.release_schedule'
+  )
+  returning event_id into v_owned_event_without_identity_id;
+  insert into public.calendar_event_source_identities (
+    dataset_id, source_id, source_event_id, event_id
+  )
+  values (
+    'test.consensus.us', 'test.consensus',
+    'consensus:reference-to-owned-event', v_owned_event_without_identity_id
+  );
+
+  begin
+    insert into public.calendar_data_quality_checks (
+      dataset_id, source_id, event_id, check_name, status, severity
+    )
+    values (
+      'us.bea.other-scope', 'us.bea', v_event_id,
+      'mismatched-dataset-check', 'warning', 'low'
+    );
+    raise exception 'Data-quality check accepted an event from another dataset';
+  exception
+    when others then
+      if sqlerrm not like 'Data-quality event does not belong%' then
+        raise;
+      end if;
+  end;
+
   insert into public.calendar_data_deletion_requests (
     dataset_id, requested_by, reason, retention_basis,
     audit_retention_permitted, status, approved_by, approved_at
@@ -1176,7 +1250,78 @@ begin
   where dataset_id = 'test.consensus.us' and event_id = v_event_id;
   delete from public.calendar_event_source_identities
   where dataset_id = 'test.consensus.us' and event_id = v_event_id;
-  perform public.purge_calendar_dataset(v_deletion_request_id);
+  begin
+    perform public.purge_calendar_dataset(v_deletion_request_id);
+    raise exception 'Purge deleted a canonical event still referenced by another dataset';
+  exception
+    when others then
+      if sqlerrm not like 'Shared event identities must be reconciled%' then
+        raise;
+      end if;
+  end;
+  if not exists (
+    select 1 from public.calendar_events
+    where event_id = v_owned_event_without_identity_id
+      and metadata_dataset_id = 'us.bea.release_schedule'
+  ) then
+    raise exception 'Blocked purge deleted an event owned by the requested dataset';
+  end if;
+  delete from public.calendar_event_source_identities
+  where dataset_id = 'test.consensus.us'
+    and event_id = v_owned_event_without_identity_id;
+  begin
+    perform public.purge_calendar_dataset(v_deletion_request_id);
+    raise exception 'Injected failure did not abort the purge';
+  exception
+    when others then
+      if sqlerrm <> 'Forced purge failure for rollback test' then
+        raise;
+      end if;
+  end;
+  if not exists (
+    select 1 from public.calendar_event_source_records
+    where dataset_id = 'us.bea.release_schedule'
+  ) or not exists (
+    select 1 from public.calendar_data_quality_checks
+    where dataset_id = 'us.bea.release_schedule'
+  ) or not exists (
+    select 1 from public.calendar_ingestion_runs
+    where dataset_id = 'us.bea.release_schedule'
+  ) or not exists (
+    select 1 from public.calendar_events
+    where event_id = v_owned_event_without_identity_id
+  ) or exists (
+    select 1 from public.calendar_data_deletion_audit
+    where request_id = v_deletion_request_id
+  ) or (
+    select status from public.calendar_data_deletion_requests
+    where request_id = v_deletion_request_id
+  ) <> 'approved' then
+    raise exception 'Failed purge left partial deletions or completion state';
+  end if;
+  if (
+    select dataset_id from public.calendar_data_deletion_requests
+    where request_id = v_deletion_request_id
+  ) is distinct from 'us.bea.release_schedule'
+     or (
+       select reason from public.calendar_data_deletion_requests
+       where request_id = v_deletion_request_id
+     ) is distinct from 'Test dataset cleanup' then
+    raise exception 'Failed purge did not roll back request details';
+  end if;
+
+  drop trigger test_calendar_purge_completion_failure
+    on public.calendar_data_deletion_requests;
+  drop function public.test_fail_calendar_purge_completion();
+
+  v_purge_result := public.purge_calendar_dataset(v_deletion_request_id);
+  if v_purge_result->>'status' is distinct from 'completed'
+     or v_purge_result->>'auditRetained' is distinct from 'true'
+     or (v_purge_result->>'qualityChecksDeleted')::integer is distinct from 2
+     or coalesce((v_purge_result->>'indicatorSourcesDeleted')::integer, 0) < 1
+     or coalesce((v_purge_result->>'ingestionRunsDeleted')::integer, 0) < 1 then
+    raise exception 'Purge did not report complete dataset-scoped deletion';
+  end if;
   if exists (
     select 1 from public.calendar_event_source_records
     where dataset_id = 'us.bea.release_schedule'
@@ -1186,14 +1331,177 @@ begin
   ) or exists (
     select 1 from public.calendar_observations
     where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_observation_revisions
+    where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_event_source_identities
+    where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_indicator_sources
+    where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_data_quality_checks
+    where dataset_id = 'us.bea.release_schedule'
+       or event_id = v_event_id
+  ) or exists (
+    select 1 from public.calendar_ingestion_errors
+    where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_ingestion_runs
+    where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_events
+    where metadata_dataset_id = 'us.bea.release_schedule'
+       or event_id = v_owned_event_without_identity_id
+  ) or exists (
+    select 1 from public.api_calendar_events
+    where event_id = v_event_id
   ) then
-    raise exception 'Approved dataset deletion did not remove source data';
+    raise exception 'Approved dataset deletion left dataset-specific content';
   end if;
   if not exists (
     select 1 from public.calendar_data_deletion_audit
     where request_id = v_deletion_request_id
+      and deleted_quality_checks = 2
+      and deleted_event_identities > 0
+      and deleted_indicator_sources > 0
+      and deleted_ingestion_runs > 0
   ) then
     raise exception 'Permitted deletion audit was not retained';
+  end if;
+  if not exists (
+    select 1 from public.calendar_source_licenses
+    where dataset_id = 'us.bea.release_schedule'
+      and evidence_note is not null
+      and evidence_url is not null
+  ) or (
+    select count(*) from public.calendar_source_license_audit
+    where license_id = (
+      select license_id from public.calendar_source_licenses
+      where dataset_id = 'us.bea.release_schedule' and is_current
+    )
+  ) < 2 then
+    raise exception 'Private licence evidence or compliance audit history was incorrectly removed';
+  end if;
+  if not exists (
+    select 1 from public.calendar_source_datasets
+    where dataset_id = 'test.consensus.us'
+  ) or not exists (
+    select 1 from public.calendar_indicator_sources
+    where dataset_id = 'test.consensus.us'
+  ) then
+    raise exception 'Purge removed another dataset registry or indicator mapping';
+  end if;
+  if (select dataset_status from public.calendar_source_datasets
+      where dataset_id = 'us.bea.release_schedule') <> 'disabled' then
+    raise exception 'Purged dataset was not retained as a disabled registry entry';
+  end if;
+  if exists (
+    select 1 from public.api_calendar_sources
+    where dataset_id = 'us.bea.release_schedule' and operational
+  ) or (select operational_datasets from public.api_calendar_status) <> 0 then
+    raise exception 'Purged dataset remained operational in public status views';
+  end if;
+  begin
+    perform public.record_calendar_ingestion_failure(
+      'us.bea.release_schedule', 'post_purge_test',
+      'Must not be recorded after purge', 1, 0
+    );
+    raise exception 'Disabled dataset accepted a new ingestion failure record';
+  exception
+    when others then
+      if sqlerrm <> 'Disabled dataset cannot record ingestion failures' then
+        raise;
+      end if;
+  end;
+  if exists (
+    select 1 from public.calendar_ingestion_runs
+    where dataset_id = 'us.bea.release_schedule'
+  ) or exists (
+    select 1 from public.calendar_ingestion_errors
+    where dataset_id = 'us.bea.release_schedule'
+  ) then
+    raise exception 'Disabled dataset acquired new ingestion history after purge';
+  end if;
+  v_purge_result := public.purge_calendar_dataset(v_deletion_request_id);
+  if v_purge_result->>'status' is distinct from 'already_completed'
+     or v_purge_result->>'auditRetained' is distinct from 'true'
+     or (select count(*) from public.calendar_data_deletion_audit
+         where request_id = v_deletion_request_id) <> 1 then
+    raise exception 'Repeated purge was not an idempotent no-op';
+  end if;
+
+  insert into public.calendar_data_deletion_requests (
+    dataset_id, requested_by, reason, retention_basis,
+    audit_retention_permitted, status, approved_by, approved_at
+  )
+  values (
+    'us.bea.other-scope', 'isolated-test-only',
+    'Related private request detail', 'No request retention permitted',
+    false, 'approved', 'isolated-test-only', now()
+  )
+  returning request_id into v_related_deletion_request_id;
+  insert into public.calendar_data_deletion_requests (
+    dataset_id, requested_by, reason, retention_basis,
+    audit_retention_permitted, status, approved_by, approved_at, denied_reason
+  )
+  values (
+    'us.bea.other-scope', 'isolated-test-only',
+    'Private request detail to scrub', 'No deletion-audit retention permitted',
+    false, 'approved', 'isolated-test-only', now(), 'Private denial detail'
+  )
+  returning request_id into v_unretained_deletion_request_id;
+  v_purge_result := public.purge_calendar_dataset(v_unretained_deletion_request_id);
+  if v_purge_result->>'status' is distinct from 'completed'
+     or v_purge_result->>'auditRetained' is distinct from 'false' then
+    raise exception 'Purge retained deletion audit without permission';
+  end if;
+  if exists (
+    select 1 from public.calendar_data_deletion_audit
+    where request_id = v_unretained_deletion_request_id
+  ) or exists (
+    select 1 from public.calendar_data_deletion_audit
+    where request_id = v_related_deletion_request_id
+  ) or exists (
+    select 1 from public.calendar_data_deletion_requests
+    where request_id = v_unretained_deletion_request_id
+      and (
+        dataset_id is not null
+        or requested_by is not null
+        or reason is not null
+        or retention_basis is not null
+        or approved_by is not null
+        or denied_reason is not null
+      )
+  ) or not exists (
+    select 1 from public.calendar_data_deletion_requests
+    where request_id = v_related_deletion_request_id
+      and status = 'denied'
+      and dataset_id is null
+      and requested_by is null
+      and reason is null
+      and retention_basis is null
+      and approved_by is null
+      and approved_at is null
+  ) then
+    raise exception 'Unpermitted related deletion request details or audit were retained';
+  end if;
+  if not exists (
+    select 1 from public.calendar_source_licenses
+    where dataset_id = 'us.bea.other-scope'
+      and evidence_note is not null
+  ) or not exists (
+    select 1 from public.calendar_source_license_audit a
+    join public.calendar_source_licenses l using (license_id)
+    where l.dataset_id = 'us.bea.other-scope'
+  ) then
+    raise exception 'Compliance evidence was removed with dataset content';
+  end if;
+  v_purge_result := public.purge_calendar_dataset(v_unretained_deletion_request_id);
+  if v_purge_result->>'status' is distinct from 'already_completed'
+     or v_purge_result->>'auditRetained' is distinct from 'false' then
+    raise exception 'Repeated unretained purge did not return a stable no-op result';
   end if;
 
   begin
@@ -1201,7 +1509,7 @@ begin
     raise exception 'Unapproved deletion request was accepted';
   exception
     when others then
-      if sqlerrm not like 'Only an approved, scoped deletion request%' then
+      if sqlerrm not like 'Only an approved deletion request%' then
         raise;
       end if;
   end;
@@ -1238,6 +1546,18 @@ begin
   begin
     perform 1 from public.calendar_source_licenses limit 1;
     raise exception 'Anonymous role can read the licence table';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_source_license_audit limit 1;
+    raise exception 'Anonymous role can read private licence audit records after purge';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_data_quality_checks limit 1;
+    raise exception 'Anonymous role can read private quality-check details after purge';
   exception
     when insufficient_privilege then null;
   end;
@@ -1285,6 +1605,18 @@ begin
   begin
     perform 1 from public.internal_calendar_dataset_permissions limit 1;
     raise exception 'Authenticated application role can read private licence evidence';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_source_license_audit limit 1;
+    raise exception 'Authenticated role can read private licence audit records after purge';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_data_quality_checks limit 1;
+    raise exception 'Authenticated role can read private quality-check details after purge';
   exception
     when insufficient_privilege then null;
   end;
@@ -1352,6 +1684,18 @@ begin
   begin
     perform 1 from public.calendar_source_licenses limit 1;
     raise exception 'Worker role has direct permission-table access';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_source_license_audit limit 1;
+    raise exception 'Worker role can read private licence audit records after purge';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.calendar_data_quality_checks limit 1;
+    raise exception 'Worker role can read private quality-check details after purge';
   exception
     when insufficient_privilege then null;
   end;

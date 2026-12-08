@@ -247,7 +247,7 @@ create function public.audit_calendar_source_license()
 returns trigger
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, pg_temp
 as $$
 begin
   if tg_op = 'INSERT' then
@@ -386,11 +386,31 @@ create table public.calendar_ingestion_runs (
   error_count integer not null default 0 check (error_count >= 0),
   next_retry_at timestamptz,
   response_evidence jsonb not null default '{}'::jsonb,
+  response_evidence_verified boolean not null default false,
   metadata jsonb not null default '{}'::jsonb,
   unique (run_id, dataset_id, source_id),
   foreign key (dataset_id, source_id)
-    references public.calendar_source_datasets(dataset_id, source_id)
+    references public.calendar_source_datasets(dataset_id, source_id),
+  check (
+    not response_evidence_verified
+    or (
+      status = 'succeeded'
+      and run_mode in ('scheduled_live', 'manual_live_test')
+      and finished_at is not null
+      and records_seen > 0
+      and records_persisted > 0
+      and coalesce(response_evidence->>'origin' = 'live', false)
+      and coalesce(response_evidence->>'bodySha256' ~ '^[a-f0-9]{64}$', false)
+      and coalesce(response_evidence->>'httpStatus' ~ '^2[0-9][0-9]$', false)
+      and nullif(response_evidence->>'endpointUrl', '') is not null
+      and nullif(response_evidence->>'adapterVersion', '') is not null
+      and nullif(response_evidence->>'receivedAt', '') is not null
+    )
+  )
 );
+
+comment on column public.calendar_ingestion_runs.response_evidence_verified is
+  'Set only by the live ingestion RPC after it validates response bytes; never represents SQL fixtures as live proof.';
 
 create index calendar_ingestion_runs_dataset_started
   on public.calendar_ingestion_runs(dataset_id, started_at desc);
@@ -469,6 +489,7 @@ create index calendar_event_schedules_date
 
 create table public.calendar_observations (
   observation_id uuid primary key default gen_random_uuid(),
+  run_id uuid not null,
   indicator_id uuid not null references public.calendar_indicators(indicator_id),
   event_id uuid,
   source_event_id text,
@@ -493,6 +514,8 @@ create table public.calendar_observations (
   ),
   foreign key (dataset_id, source_id)
     references public.calendar_source_datasets(dataset_id, source_id),
+  foreign key (run_id, dataset_id, source_id)
+    references public.calendar_ingestion_runs(run_id, dataset_id, source_id),
   foreign key (event_id, indicator_id)
     references public.calendar_events(event_id, indicator_id),
   foreign key (dataset_id, source_id, source_event_id, event_id)
@@ -532,6 +555,9 @@ create index calendar_observations_indicator_date
 
 create index calendar_observations_event_type
   on public.calendar_observations(event_id, observation_type, retrieved_at desc);
+
+create index calendar_observations_ingestion_run
+  on public.calendar_observations(run_id);
 
 create table public.calendar_observation_revisions (
   revision_id uuid primary key default gen_random_uuid(),
@@ -698,6 +724,14 @@ create trigger calendar_observation_revisions_append_only
 before update on public.calendar_observation_revisions
 for each row execute function public.reject_calendar_history_update();
 
+create trigger calendar_source_license_audit_append_only
+before update or delete on public.calendar_source_license_audit
+for each row execute function public.reject_calendar_history_update();
+
+create trigger calendar_source_license_audit_no_truncate
+before truncate on public.calendar_source_license_audit
+for each statement execute function public.reject_calendar_history_update();
+
 create function public.validate_calendar_observation()
 returns trigger
 language plpgsql
@@ -705,9 +739,41 @@ set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_role public.calendar_observation_role;
+  v_run public.calendar_ingestion_runs%rowtype;
+  v_dataset public.calendar_source_datasets%rowtype;
   v_event_indicator uuid;
   v_schedule_reference_period text;
 begin
+  select * into v_run
+  from public.calendar_ingestion_runs r
+  where r.run_id = new.run_id
+    and r.dataset_id = new.dataset_id
+    and r.source_id = new.source_id;
+
+  if not found
+     or v_run.status <> 'succeeded'
+     or v_run.run_mode not in ('scheduled_live', 'manual_live_test')
+     or not v_run.response_evidence_verified
+     or v_run.finished_at is null
+     or v_run.records_seen < 1
+     or v_run.records_persisted < 1
+     or v_run.response_evidence->>'origin' is distinct from 'live'
+     or v_run.response_evidence->>'bodySha256' !~ '^[a-f0-9]{64}$'
+     or v_run.response_evidence->>'httpStatus' !~ '^2[0-9][0-9]$'
+     or nullif(v_run.response_evidence->>'endpointUrl', '') is null
+     or nullif(v_run.response_evidence->>'adapterVersion', '') is null
+     or nullif(v_run.response_evidence->>'receivedAt', '') is null then
+    raise exception 'Observation requires a successful, response-verified live ingestion run';
+  end if;
+
+  select * into v_dataset
+  from public.calendar_source_datasets d
+  where d.dataset_id = new.dataset_id and d.source_id = new.source_id;
+  if not found
+     or v_run.response_evidence->>'endpointUrl' is distinct from v_dataset.expected_endpoint_url then
+    raise exception 'Observation run evidence does not match its exact dataset endpoint';
+  end if;
+
   v_role := case new.observation_type
     when 'actual' then 'official'::public.calendar_observation_role
     when 'previous' then 'official'::public.calendar_observation_role
@@ -833,6 +899,7 @@ select
         and r.source_id = d.source_id
         and r.status = 'succeeded'
         and r.run_mode = 'scheduled_live'
+        and r.response_evidence_verified
         and r.response_evidence->>'origin' = 'live'
         and r.records_seen > 0
         and r.records_persisted > 0
@@ -999,9 +1066,17 @@ with current_schedules as (
    and (l.expires_at is null or l.expires_at > now())
   join public.calendar_ingestion_runs r
     on r.run_id = es.run_id
+   and r.dataset_id = es.dataset_id
+   and r.source_id = es.source_id
    and r.status = 'succeeded'
-   and r.run_mode <> 'fixture'
+   and r.run_mode in ('scheduled_live', 'manual_live_test')
+   and r.response_evidence_verified
+   and r.records_seen > 0
+   and r.records_persisted > 0
+   and r.finished_at is not null
    and r.response_evidence->>'origin' = 'live'
+   and r.response_evidence->>'bodySha256' ~ '^[a-f0-9]{64}$'
+   and r.response_evidence->>'httpStatus' ~ '^2[0-9][0-9]$'
   order by es.event_id, es.retrieved_at desc, es.schedule_version_id desc
 )
 select distinct on (o.event_id, o.observation_type)
@@ -1024,6 +1099,19 @@ select distinct on (o.event_id, o.observation_type)
     then o.source_metadata->>'forecast_model_id'
   end as forecast_model_id
 from public.calendar_observations o
+join public.calendar_ingestion_runs observation_run
+  on observation_run.run_id = o.run_id
+ and observation_run.dataset_id = o.dataset_id
+ and observation_run.source_id = o.source_id
+ and observation_run.status = 'succeeded'
+ and observation_run.run_mode in ('scheduled_live', 'manual_live_test')
+ and observation_run.response_evidence_verified
+ and observation_run.records_seen > 0
+ and observation_run.records_persisted > 0
+ and observation_run.finished_at is not null
+ and observation_run.response_evidence->>'origin' = 'live'
+ and observation_run.response_evidence->>'bodySha256' ~ '^[a-f0-9]{64}$'
+ and observation_run.response_evidence->>'httpStatus' ~ '^2[0-9][0-9]$'
 join public.calendar_events e
   on e.event_id = o.event_id
  and e.indicator_id = o.indicator_id
@@ -1142,9 +1230,17 @@ join lateral (
    and (l.expires_at is null or l.expires_at > now())
   join public.calendar_ingestion_runs r
     on r.run_id = es.run_id
+   and r.dataset_id = es.dataset_id
+   and r.source_id = es.source_id
    and r.status = 'succeeded'
-   and r.run_mode <> 'fixture'
+   and r.run_mode in ('scheduled_live', 'manual_live_test')
+   and r.response_evidence_verified
+   and r.records_seen > 0
+   and r.records_persisted > 0
+   and r.finished_at is not null
    and r.response_evidence->>'origin' = 'live'
+   and r.response_evidence->>'bodySha256' ~ '^[a-f0-9]{64}$'
+   and r.response_evidence->>'httpStatus' ~ '^2[0-9][0-9]$'
   where es.event_id = e.event_id
   order by es.retrieved_at desc, es.schedule_version_id desc
   limit 1
@@ -1186,6 +1282,19 @@ select
   case when o.observation_type = 'economiclab_forecast'
     then o.source_metadata->>'forecast_model_id' end as forecast_model_id
 from public.calendar_observations o
+join public.calendar_ingestion_runs r
+  on r.run_id = o.run_id
+ and r.dataset_id = o.dataset_id
+ and r.source_id = o.source_id
+ and r.status = 'succeeded'
+ and r.run_mode in ('scheduled_live', 'manual_live_test')
+ and r.response_evidence_verified
+ and r.records_seen > 0
+ and r.records_persisted > 0
+ and r.finished_at is not null
+ and r.response_evidence->>'origin' = 'live'
+ and r.response_evidence->>'bodySha256' ~ '^[a-f0-9]{64}$'
+ and r.response_evidence->>'httpStatus' ~ '^2[0-9][0-9]$'
 join public.calendar_indicators i using (indicator_id)
 join public.calendar_sources s using (source_id)
 join public.calendar_source_licenses l
@@ -1228,6 +1337,10 @@ join public.calendar_observations old
   on old.observation_id = r.previous_observation_id
 join public.calendar_observations revised
   on revised.observation_id = r.revised_observation_id
+join public.api_calendar_observations old_public
+  on old_public.observation_id = old.observation_id
+join public.api_calendar_observations revised_public
+  on revised_public.observation_id = revised.observation_id
 join public.calendar_source_licenses l
   on l.dataset_id = r.dataset_id
  and l.is_current
@@ -1267,7 +1380,7 @@ create function public.ingest_calendar_schedule(
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_dataset public.calendar_source_datasets%rowtype;
@@ -1387,6 +1500,7 @@ begin
   where r.dataset_id = p_dataset_id
     and r.status = 'succeeded'
     and r.run_mode = 'scheduled_live'
+    and r.response_evidence_verified
     and r.response_evidence->>'origin' = 'live'
     and r.records_seen > 0
     and r.records_persisted > 0
@@ -1577,6 +1691,7 @@ begin
 
   update public.calendar_ingestion_runs
   set status = 'succeeded',
+      response_evidence_verified = true,
       finished_at = clock_timestamp(),
       records_seen = v_seen,
       records_inserted = v_inserted,
@@ -1606,7 +1721,7 @@ create function public.record_calendar_ingestion_failure(
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_dataset public.calendar_source_datasets%rowtype;
@@ -1651,7 +1766,7 @@ create function public.purge_calendar_dataset(p_request_id uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_request public.calendar_data_deletion_requests%rowtype;
@@ -2038,6 +2153,7 @@ grant select on public.api_calendar_events to service_role;
 grant select on public.api_calendar_observations to service_role;
 grant select on public.api_calendar_revisions to service_role;
 grant select on public.api_calendar_status to service_role;
+revoke create on schema public from public, anon, authenticated, service_role;
 revoke all on public.internal_calendar_dataset_permissions from public, anon, authenticated, service_role;
 grant select on public.internal_calendar_dataset_permissions to service_role;
 revoke all on public.calendar_dataset_health from public, anon, authenticated, service_role;

@@ -219,43 +219,6 @@ body {
   font-weight: 700;
 }
 
-.live-session-tape {
-  width: 100%;
-  margin-bottom: 10px;
-  background: var(--color-nav-secondary, #314366);
-  color: var(--color-on-nav, #fff);
-  border-bottom: 2px solid var(--color-header-trim, #39ad39);
-}
-
-.live-session-tape__track {
-  display: flex;
-  align-items: stretch;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
-}
-
-.live-session-tape__item {
-  display: flex;
-  flex: 1 0 auto;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.45rem;
-  padding: 0.35rem 0.9rem;
-  border-right: 1px solid rgba(255, 255, 255, 0.18);
-  font-size: 0.7rem;
-  white-space: nowrap;
-}
-
-.live-session-tape__item:first-child {
-  padding-left: 0;
-}
-
-.live-session-tape__item:last-child {
-  border-right: 0;
-}
-
-.live-session-tape__dot,
 .live-session-card__dot {
   width: 0.48rem;
   height: 0.48rem;
@@ -264,34 +227,12 @@ body {
   background: #8b949e;
 }
 
-.live-session-tape__item[data-status="open"] .live-session-tape__dot,
 .live-session-card[data-status="open"] .live-session-card__dot {
   background: #28a745;
 }
 
 .live-session-card[data-status="closing-soon"] .live-session-card__dot {
   background: #f0a329;
-}
-
-.live-session-tape__name {
-  font-weight: 700;
-  letter-spacing: 0.025em;
-}
-
-.live-session-tape__status {
-  color: #c6ccd5;
-  font-size: 0.64rem;
-}
-
-.live-session-tape__item[data-status="open"] .live-session-tape__status {
-  color: #88d98e;
-}
-
-.live-session-tape__time {
-  margin-left: auto;
-  color: #fff;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 .live-sessions-section {
@@ -411,20 +352,6 @@ body {
 }
 
 @media (max-width: 760px) {
-  .live-session-tape__track {
-    width: 100%;
-    padding-inline: var(--site-gutter, 16px);
-  }
-
-  .live-session-tape__item {
-    flex: 0 0 172px;
-    padding-inline: 0.75rem;
-  }
-
-  .live-session-tape__item:first-child {
-    padding-left: 0.75rem;
-  }
-
   .live-sessions-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1998,6 +1925,18 @@ main a:not(.btn):focus-visible {
   font-weight: 600;
 }
 
+.site-nav__account-action[hidden],
+.site-nav__drawer-link[hidden] {
+  display: none !important;
+}
+
+.site-nav__logout,
+.site-nav__drawer-logout {
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
 /* Shared Forex Factory-inspired footer. */
 .market-footer {
   margin-top: 1.1rem;
@@ -2255,7 +2194,8 @@ main a:not(.btn):focus-visible {
   .site-nav__utility-label,
   .site-nav__clock-link time,
   .site-nav__account-action span,
-  .site-nav__create {
+  .site-nav__create,
+  .site-nav__logout {
     display: none;
   }
 
@@ -2282,9 +2222,21 @@ main a:not(.btn):focus-visible {
   }
 }
 
+@media (max-width: 600px) {
+  .site-nav__brand img {
+    width: 113.4px;
+    max-height: 25.2px;
+  }
+
+  .market-footer__brand img {
+    width: 105px;
+  }
+}
+
 @media (max-width: 360px) {
   .site-nav__brand img {
-    width: 144px;
+    width: 100.8px;
+    max-height: 25.2px;
   }
 
   .site-nav__identity {
@@ -2326,8 +2278,4 @@ body {
 
 .site-nav + .terminal-page {
   margin-top: 10px;
-}
-
-.live-session-tape + .terminal-page {
-  margin-top: 0;
 }

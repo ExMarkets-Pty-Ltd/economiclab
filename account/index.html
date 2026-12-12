@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Your account | EconomicLab</title>
+    <link rel="stylesheet" href="/assets/css/style.css" />
+    <link rel="stylesheet" href="/assets/css/public-auth.css" />
+  </head>
+  <body class="public-auth-body">
+    <header class="site-nav" role="banner"></header>
+    <main class="public-auth-page">
+      <div class="public-auth-shell">
+        <section class="public-auth-card" aria-labelledby="account-title">
+          <div class="public-auth-eyebrow">Account settings</div>
+          <h1 id="account-title">Your account</h1>
+          <p class="public-auth-description">Manage your profile and security for the public EconomicLab website.</p>
+          <div class="public-auth-message" data-message role="status" aria-live="polite"></div>
+          <div class="public-auth-account-list" data-account-summary hidden>
+            <div class="public-auth-account-row"><small>Email address</small><strong data-account-email></strong></div>
+            <div class="public-auth-account-row"><small>Email verification</small><strong data-account-verification></strong></div>
+          </div>
+          <form class="public-auth-form" data-profile-form hidden novalidate>
+            <label for="account-full-name">Full name</label>
+            <input class="public-auth-input" id="account-full-name" name="fullName" maxlength="120" required />
+            <label for="account-username">Username</label>
+            <input class="public-auth-input" id="account-username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" required />
+            <p class="public-auth-hint">3-32 letters, numbers, or underscores.</p>
+            <label for="account-avatar">Avatar URL <span class="public-auth-hint">(optional, HTTPS only)</span></label>
+            <input class="public-auth-input" id="account-avatar" name="avatarUrl" type="url" maxlength="2048" pattern="https://.+" />
+            <label class="public-auth-check" data-profile-terms hidden>
+              <input name="termsAccepted" type="checkbox" />
+              <span>I accept the <a href="/about/terms-of-use/">Terms of Use</a> for public EconomicLab account features.</span>
+            </label>
+            <button class="public-auth-primary" type="submit">Save profile</button>
+          </form>
+          <form class="public-auth-form" data-change-password-form hidden novalidate>
+            <label for="account-new-password">Change password</label>
+            <input class="public-auth-input" id="account-new-password" name="password" type="password" autocomplete="new-password" minlength="12" required />
+            <p class="public-auth-hint">Use at least 12 characters with a mix of letters and numbers.</p>
+            <label for="account-confirm-password">Confirm new password</label>
+            <input class="public-auth-input" id="account-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required />
+            <button class="public-auth-secondary" type="submit">Update password</button>
+          </form>
+          <button class="public-auth-secondary" data-logout type="button" hidden>Sign out</button>
+          <p class="public-auth-switch"><a href="/">Return to EconomicLab</a></p>
+          <nav class="public-auth-links" aria-label="Support and legal"><a href="/about/privacy-policy/">Privacy</a><a href="/about/terms-of-use/">Terms</a><a href="/contact">Support</a></nav>
+        </section>
+      </div>
+    </main>
+    <footer class="footer"></footer>
+    <script src="/assets/js/public-auth-config.js"></script>
+    <script src="/assets/js/public-auth.js"></script>
+    <script src="/assets/js/public-auth-pages.js" defer></script>
+    <script src="/assets/js/main.js" defer></script>
+    <script src="/assets/js/footer.js" defer></script>
+  </body>
+</html>

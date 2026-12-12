@@ -10,7 +10,6 @@
     document.head.appendChild(stylesheet);
   }
 
-  const appUrl = 'https://app.economiclab.co.za';
   const destinations = [
     { label: 'Home', href: '/' },
     { label: 'Forums', href: '/forums' },
@@ -55,6 +54,88 @@
 
   function searchIcon() {
     return icon('search');
+  }
+
+  let publicAuthClientPromise;
+  function loadPublicAuthScript(source, marker) {
+    return new Promise(function (resolve, reject) {
+      const existing = document.querySelector('script[' + marker + ']');
+      if (existing) {
+        if (existing.dataset.loaded === 'true') return resolve();
+        existing.addEventListener('load', resolve, { once: true });
+        existing.addEventListener('error', reject, { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = source;
+      script.setAttribute(marker, '');
+      script.addEventListener('load', function () {
+        script.dataset.loaded = 'true';
+        resolve();
+      }, { once: true });
+      script.addEventListener('error', reject, { once: true });
+      document.head.appendChild(script);
+    });
+  }
+
+  function getPublicAuthClient() {
+    if (!publicAuthClientPromise) {
+      publicAuthClientPromise = (async function () {
+        if (!window.ECONOMICLAB_PUBLIC_AUTH_CONFIG) {
+          await loadPublicAuthScript('/assets/js/public-auth-config.js', 'data-public-auth-config');
+        }
+        if (!window.EconomicLabPublicAuth) {
+          await loadPublicAuthScript('/assets/js/public-auth.js', 'data-public-auth-client');
+        }
+        return window.EconomicLabPublicAuth.getClient();
+      })();
+    }
+    return publicAuthClientPromise;
+  }
+
+  function updateAccountLinks(header, session) {
+    const signedIn = Boolean(session && session.user && session.user.email_confirmed_at);
+    const registrationEnabled = window.ECONOMICLAB_PUBLIC_AUTH_CONFIG?.registrationEnabled === true;
+    header.querySelectorAll('[data-public-auth-register]').forEach(function (link) {
+      link.hidden = signedIn || !registrationEnabled;
+    });
+    header.querySelectorAll('[data-public-auth-login]').forEach(function (link) {
+      link.hidden = signedIn;
+    });
+    header.querySelectorAll('[data-public-auth-account], [data-public-auth-logout]').forEach(function (link) {
+      link.hidden = !signedIn;
+    });
+  }
+
+  function initializePublicAccountLinks(header) {
+    const logoutButtons = header.querySelectorAll('[data-public-auth-logout]');
+    logoutButtons.forEach(function (button) {
+      button.addEventListener('click', async function (event) {
+        event.preventDefault();
+        button.disabled = true;
+        try {
+          const client = await getPublicAuthClient();
+          const result = await client.auth.signOut();
+          if (result.error) throw result.error;
+          window.location.assign('/login/');
+        } catch (error) {
+          console.error('Public website sign-out could not be completed.');
+          button.disabled = false;
+        }
+      });
+    });
+
+    getPublicAuthClient().then(function (client) {
+      return client.auth.getSession().then(function (result) {
+        if (result.error) throw result.error;
+        updateAccountLinks(header, result.data.session);
+        client.auth.onAuthStateChange(function (_event, session) {
+          updateAccountLinks(header, session);
+        });
+      });
+    }).catch(function () {
+      updateAccountLinks(header, null);
+    });
   }
 
   function renderNavigation() {
@@ -104,17 +185,24 @@
             '<button class="site-nav__utility site-nav__search-btn" type="button" aria-label="Search EconomicLab" title="Search">' +
               searchIcon() + '<span class="site-nav__utility-label">Search</span>' +
             '</button>' +
-            '<a class="site-nav__account-action site-nav__create" href="' + appUrl + '" target="_blank" rel="noopener noreferrer">Create Account</a>' +
-            '<a class="site-nav__account-action site-nav__login" href="' + appUrl + '" target="_blank" rel="noopener noreferrer" aria-label="Login to EconomicLab">' +
+            '<a class="site-nav__account-action site-nav__create" data-public-auth-register href="/register/" hidden>Create Account</a>' +
+            '<a class="site-nav__account-action site-nav__login" data-public-auth-login href="/login/" aria-label="Login to EconomicLab public website">' +
               icon('user') + '<span>Login</span>' +
             '</a>' +
+            '<a class="site-nav__account-action site-nav__account" data-public-auth-account href="/account/" aria-label="Your public website account" hidden>' +
+              icon('user') + '<span>Account</span>' +
+            '</a>' +
+            '<button class="site-nav__account-action site-nav__logout" data-public-auth-logout type="button" hidden>Log out</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
       '<nav class="site-nav__drawer" id="site-navigation-drawer" aria-label="All EconomicLab sections" hidden>' +
         '<div class="site-container site-nav__drawer-inner">' +
           destinations.map(function (item) { return renderLink(item, 'site-nav__drawer-link'); }).join('') +
-          '<a class="site-nav__drawer-link" href="' + appUrl + '" target="_blank" rel="noopener noreferrer">Account sign in</a>' +
+          '<a class="site-nav__drawer-link" data-public-auth-register href="/register/" hidden>Create account</a>' +
+          '<a class="site-nav__drawer-link" data-public-auth-login href="/login/">Login</a>' +
+          '<a class="site-nav__drawer-link" data-public-auth-account href="/account/" hidden>Account</a>' +
+          '<button class="site-nav__drawer-link site-nav__drawer-logout" data-public-auth-logout type="button" hidden>Log out</button>' +
         '</div>' +
       '</nav>';
 
@@ -165,6 +253,8 @@
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && header.classList.contains('is-menu-open')) closeDrawer();
     });
+
+    initializePublicAccountLinks(header);
   }
 
   const pageMain = document.querySelector('main');

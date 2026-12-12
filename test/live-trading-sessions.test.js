@@ -64,3 +64,62 @@ test('session feature excludes about, contact, policy, and legal routes', () => 
   assert.equal(isExcludedPath('/markets/eurusd'), false);
   assert.equal(isExcludedPath('/economic-calendar.html'), false);
 });
+
+test('session feature keeps cards and broker widget without inserting a header tape', () => {
+  let insertedPanel = '';
+  let insertedWidget = '';
+  let intervalCallback;
+  const header = { dataset: {} };
+  const main = {
+    firstElementChild: null,
+    lastElementChild: null,
+    insertAdjacentHTML(position, markup) {
+      assert.equal(position, 'afterbegin');
+      insertedPanel = markup;
+    },
+    querySelector() {
+      return null;
+    }
+  };
+  const sessionWidget = {
+    dataset: {},
+    set innerHTML(markup) {
+      insertedWidget = markup;
+    }
+  };
+  const browserWindow = {
+    location: { pathname: '/markets' },
+    document: {
+      querySelector(selector) {
+        if (selector === '.site-nav') return header;
+        if (selector === 'main') return main;
+        if (selector === '[data-live-session-widget]') return sessionWidget;
+        return null;
+      }
+    },
+    matchMedia() {
+      return {
+        matches: false,
+        addEventListener() {},
+        removeEventListener() {}
+      };
+    },
+    setInterval(callback) {
+      intervalCallback = callback;
+      return 1;
+    },
+    clearInterval() {},
+    addEventListener() {}
+  };
+
+  const { mount } = require('../assets/js/live-trading-sessions.js');
+  mount(browserWindow);
+
+  assert.match(insertedPanel, /live-sessions-section/);
+  assert.match(insertedPanel, /live-session-card/);
+  assert.doesNotMatch(insertedPanel, /live-session-tape/);
+  assert.match(insertedWidget, /broker-session-widget__row/);
+  assert.equal(Object.hasOwn(header, 'insertAdjacentHTML'), false);
+  assert.equal(header.dataset.liveSessionsMounted, 'true');
+  assert.equal(typeof intervalCallback, 'function');
+});

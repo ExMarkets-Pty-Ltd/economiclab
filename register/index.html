@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Create account | EconomicLab</title>
+    <link rel="stylesheet" href="/assets/css/style.css" />
+    <link rel="stylesheet" href="/assets/css/public-auth.css" />
+  </head>
+  <body class="public-auth-body">
+    <header class="site-nav" role="banner"></header>
+    <main class="public-auth-page">
+      <div class="public-auth-shell">
+        <section class="public-auth-card" aria-labelledby="register-title">
+          <div class="public-auth-eyebrow">Public website account</div>
+          <h1 id="register-title">Create account</h1>
+          <p class="public-auth-description">Create a profile for the EconomicLab public website.</p>
+          <div class="public-auth-message" data-message data-kind="error" role="status" aria-live="polite">Public registration is temporarily unavailable. You can continue to use the public website, but new account creation is not currently open.</div>
+          <form class="public-auth-form" data-register-form novalidate>
+            <fieldset class="public-auth-registration-fields" data-registration-fields disabled>
+              <label for="full-name">Full name</label>
+              <input class="public-auth-input" id="full-name" name="fullName" type="text" autocomplete="name" maxlength="120" required />
+              <label for="username">Username</label>
+              <input class="public-auth-input" id="username" name="username" type="text" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" aria-describedby="username-hint" required />
+              <p class="public-auth-hint" id="username-hint">3-32 letters, numbers, or underscores. Usernames are case-insensitive.</p>
+              <label for="register-email">Email address</label>
+              <input class="public-auth-input" id="register-email" name="email" type="email" autocomplete="email" required />
+              <label for="register-password">Password</label>
+              <div class="public-auth-password-wrap">
+                <input class="public-auth-input" id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" required />
+                <button class="public-auth-password-toggle" type="button" data-toggle-password="register-password" aria-label="Show password">Show</button>
+              </div>
+              <p class="public-auth-hint">Use at least 12 characters with a mix of letters and numbers.</p>
+              <label for="confirm-password">Confirm password</label>
+              <input class="public-auth-input" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required />
+              <label class="public-auth-check"><input name="termsAccepted" type="checkbox" required /><span>I agree to the <a href="/about/terms-of-use/">Terms of Use</a> and acknowledge the <a href="/about/privacy-policy/">Privacy Policy</a>.</span></label>
+              <button class="public-auth-primary" type="submit">Create account</button>
+            </fieldset>
+          </form>
+          <p class="public-auth-trust">Your account is for the EconomicLab public website.</p>
+          <p class="public-auth-switch">Already registered? <a href="/login/">Sign in</a></p>
+          <nav class="public-auth-links" aria-label="Support and legal"><a href="/about/privacy-policy/">Privacy</a><a href="/about/terms-of-use/">Terms</a><a href="/contact">Support</a></nav>
+        </section>
+      </div>
+    </main>
+    <footer class="footer"></footer>
+    <script src="/assets/js/public-auth-config.js"></script>
+    <script src="/assets/js/public-auth.js"></script>
+    <script src="/assets/js/public-auth-pages.js" defer></script>
+    <script src="/assets/js/main.js" defer></script>
+    <script src="/assets/js/footer.js" defer></script>
+  </body>
+</html>

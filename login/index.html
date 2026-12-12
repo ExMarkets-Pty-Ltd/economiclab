@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Sign in | EconomicLab</title>
+    <link rel="stylesheet" href="/assets/css/style.css" />
+    <link rel="stylesheet" href="/assets/css/public-auth.css" />
+  </head>
+  <body class="public-auth-body">
+    <header class="site-nav" role="banner"></header>
+    <main class="public-auth-page">
+      <div class="public-auth-shell">
+        <section class="public-auth-card" aria-labelledby="login-title">
+          <div class="public-auth-eyebrow">Public website account</div>
+          <h1 id="login-title">Sign in</h1>
+          <p class="public-auth-description">Access your EconomicLab public website profile.</p>
+          <div class="public-auth-message" data-message role="status" aria-live="polite"></div>
+          <form class="public-auth-form" data-login-form novalidate>
+            <label for="login-email">Email address</label>
+            <input class="public-auth-input" id="login-email" name="email" type="email" autocomplete="email" required />
+            <label for="login-password">Password</label>
+            <div class="public-auth-password-wrap">
+              <input class="public-auth-input" id="login-password" name="password" type="password" autocomplete="current-password" required />
+              <button class="public-auth-password-toggle" type="button" data-toggle-password="login-password" aria-label="Show password">Show</button>
+            </div>
+            <p class="public-auth-hint public-auth-forgot"><a href="/forgot-password/">Forgot your password?</a></p>
+            <button class="public-auth-primary" type="submit">Sign in</button>
+          </form>
+          <button class="public-auth-secondary" data-resend-verification type="button" hidden>Resend verification email</button>
+          <p class="public-auth-trust">This sign-in is only for economiclab.co.za.</p>
+          <p class="public-auth-switch">New to EconomicLab? <a href="/register/">Create an account</a></p>
+          <nav class="public-auth-links" aria-label="Support and legal"><a href="/about/privacy-policy/">Privacy</a><a href="/about/terms-of-use/">Terms</a><a href="/contact">Support</a></nav>
+        </section>
+      </div>
+    </main>
+    <footer class="footer"></footer>
+    <script src="/assets/js/public-auth-config.js"></script>
+    <script src="/assets/js/public-auth.js"></script>
+    <script src="/assets/js/public-auth-pages.js" defer></script>
+    <script src="/assets/js/main.js" defer></script>
+    <script src="/assets/js/footer.js" defer></script>
+  </body>
+</html>

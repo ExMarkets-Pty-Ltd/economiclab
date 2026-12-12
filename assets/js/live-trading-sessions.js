@@ -196,14 +196,6 @@
   }
 
   function renderMarkup() {
-    const tapeSessions = SESSION_CONFIG.map(function (session, index) {
-      return '<div class="live-session-tape__item" data-session-tape="' + index + '" role="listitem">' +
-        '<span class="live-session-tape__dot" data-session-tape-dot aria-hidden="true"></span>' +
-        '<span class="live-session-tape__name">' + session.name.toUpperCase() + '</span>' +
-        '<span class="live-session-tape__status" data-session-tape-status>CLOSED</span>' +
-        '<time class="live-session-tape__time" data-session-tape-time>--:--:--</time>' +
-      '</div>';
-    }).join('');
     const cards = SESSION_CONFIG.map(function (session, index) {
       return '<article class="live-session-card" data-session-card="' + index + '">' +
         '<div class="live-session-card__heading">' +
@@ -229,9 +221,6 @@
       '</div>';
     }).join('');
     return {
-      tape: '<div class="live-session-tape" aria-label="Live trading sessions">' +
-        '<div class="site-container live-session-tape__track" role="list">' + tapeSessions + '</div>' +
-      '</div>',
       panel: '<section class="live-sessions-section" aria-labelledby="live-sessions-heading">' +
         '<div class="site-container terminal-container">' +
           '<div class="terminal-panel live-sessions-panel">' +
@@ -250,10 +239,10 @@
     const document = browserWindow.document;
     const header = document.querySelector('.site-nav');
     const main = document.querySelector('main');
-    if (!header || document.querySelector('.live-session-tape')) return;
+    if (!header || header.dataset.liveSessionsMounted) return;
+    header.dataset.liveSessionsMounted = 'true';
 
     const markup = renderMarkup();
-    header.insertAdjacentHTML('afterend', markup.tape);
     if (main) main.insertAdjacentHTML('afterbegin', markup.panel);
     const panel = main && main.querySelector('.live-sessions-section');
     const mobileLayout = browserWindow.matchMedia('(max-width: 760px)');
@@ -279,15 +268,9 @@
         }
         SESSION_CONFIG.forEach(function (session, index) {
           const state = getSessionState(session, now);
-          const tapeItem = document.querySelector('[data-session-tape="' + index + '"]');
           const card = document.querySelector('[data-session-card="' + index + '"]');
           const widgetRow = document.querySelector('[data-session-widget="' + index + '"]');
           const open = state.status !== 'CLOSED';
-          tapeItem.dataset.status = open ? 'open' : 'closed';
-          tapeItem.querySelector('[data-session-tape-status]').textContent = open ? 'OPEN' : 'CLOSED';
-          const tapeTime = tapeItem.querySelector('[data-session-tape-time]');
-          tapeTime.textContent = state.localTime;
-          tapeTime.dateTime = now.toISOString();
 
           if (widgetRow) {
             widgetRow.dataset.status = open ? 'open' : 'closed';

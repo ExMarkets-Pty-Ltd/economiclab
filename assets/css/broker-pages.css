@@ -196,6 +196,18 @@
   font-weight: 600;
 }
 
+.broker-data-table__note {
+  display: block;
+  max-width: 14rem;
+  margin-top: 0.2rem;
+  color: var(--terminal-muted);
+  font-size: 0.62rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: none;
+  white-space: normal;
+}
+
 .broker-data-table a {
   color: var(--terminal-text);
   font-weight: 700;

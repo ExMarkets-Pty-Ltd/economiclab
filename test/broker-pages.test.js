@@ -4,6 +4,7 @@ const {
   brokers,
   filterBrokers,
   sortBrokers,
+  sortDirectoryBrokers,
   addComparisonId,
   removeComparisonId,
   getInitialComparisonIds
@@ -35,6 +36,39 @@ test('broker sorting supports ascending and descending order without mutating in
     'BlackBull Markets'
   ]);
   assert.deepEqual(input, brokers);
+});
+
+test('directory defaults to FP Markets first and preserves visitor-selected sorting', () => {
+  const input = brokers.slice().reverse();
+
+  assert.deepEqual(sortDirectoryBrokers(input).map((broker) => broker.id), [
+    'fp-markets',
+    'blackbull-markets',
+    'hfm',
+    'xm'
+  ]);
+  assert.deepEqual(sortDirectoryBrokers(input, 'name', 'asc').map((broker) => broker.name), [
+    'BlackBull Markets',
+    'FP Markets',
+    'HFM',
+    'XM'
+  ]);
+  assert.deepEqual(sortDirectoryBrokers(input, 'name', 'desc').map((broker) => broker.name), [
+    'XM',
+    'HFM',
+    'FP Markets',
+    'BlackBull Markets'
+  ]);
+  assert.deepEqual(input, brokers.slice().reverse());
+});
+
+test('FP Markets $2 minimum is funding-option-qualified while its account-type amount remains documented', () => {
+  const fpMarkets = brokers.find((broker) => broker.id === 'fp-markets');
+
+  assert.equal(fpMarkets.minimumDeposit, '$2');
+  assert.match(fpMarkets.minimumDepositDetails, /minimum applies only to the qualifying funding option/);
+  assert.match(fpMarkets.minimumDepositDetails, /other payment methods or account types may have higher minimums/);
+  assert.match(fpMarkets.minimumDepositDetails, /AUD 100 or equivalent for Standard and Raw MT4\/MT5 accounts/);
 });
 
 test('comparison selection ignores unknown and duplicate ids and removes selected brokers', () => {

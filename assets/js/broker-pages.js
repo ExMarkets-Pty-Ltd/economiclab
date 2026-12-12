@@ -23,7 +23,8 @@
       spread: 'Starting from 0.0 pips',
       commission: 'Zero',
       leverage: 'Up to 1:500, subject to account terms',
-      minimumDeposit: '$100 AUD or equivalent',
+      minimumDeposit: '$2',
+      minimumDepositDetails: 'The $2 minimum applies only to the qualifying funding option; other payment methods or account types may have higher minimums. FP Markets lists AUD 100 or equivalent for Standard and Raw MT4/MT5 accounts.',
       regulation: 'FSCA, FSP Number: 50926',
       instruments: 'Forex, CFDs'
     }),
@@ -109,6 +110,14 @@
         sensitivity: 'base'
       });
     });
+  }
+
+  function sortDirectoryBrokers(brokers, key, direction) {
+    if (key) return sortBrokers(brokers, key, direction);
+
+    const featured = brokers.filter(function (broker) { return broker.id === 'fp-markets'; });
+    const remaining = brokers.filter(function (broker) { return broker.id !== 'fp-markets'; });
+    return featured.concat(sortBrokers(remaining, 'name', 'asc'));
   }
 
   function addComparisonId(ids, id, brokers) {
@@ -263,13 +272,13 @@
       search: '',
       regulation: '',
       accountType: '',
-      sortKey: 'name',
+      sortKey: null,
       sortDirection: 'asc',
       compareIds: []
     };
 
     function updateDirectory() {
-      const filtered = sortBrokers(filterBrokers(BROKERS, state), state.sortKey, state.sortDirection);
+      const filtered = sortDirectoryBrokers(filterBrokers(BROKERS, state), state.sortKey, state.sortDirection);
       const rows = content.querySelector('[data-broker-rows]');
       rows.innerHTML = filtered.length ? filtered.map(function (broker) {
         const selected = state.compareIds.includes(broker.id);
@@ -279,7 +288,11 @@
           '<td>' + escapeHtml(broker.accountType) + '</td>' +
           '<td>' + escapeHtml(broker.spread) + '</td>' +
           '<td>' + escapeHtml(broker.commission) + '</td>' +
-          '<td>' + escapeHtml(broker.minimumDeposit) + '</td>' +
+          '<td>' + escapeHtml(broker.minimumDeposit) +
+            (broker.minimumDepositDetails
+              ? '<small class="broker-data-table__note">' + escapeHtml(broker.minimumDepositDetails) + '</small>'
+              : '') +
+          '</td>' +
           '<td>' + escapeHtml(broker.leverage) + '</td>' +
           '<td><a href="' + escapeHtml(broker.website) + '" target="_blank" rel="noopener noreferrer">Visit site ↗</a></td>' +
           '<td><button class="broker-button broker-button--small" type="button" data-compare-toggle="' + broker.id + '" aria-pressed="' + selected + '">' +
@@ -453,7 +466,10 @@
               return '<tr><th scope="row">' + escapeHtml(field.label) + '</th>' +
                 selected.map(function (broker) {
                   const value = broker[field.key];
-                  return '<td>' + escapeHtml(value === null || value === undefined || value === '' ? 'Not listed' : value) + '</td>';
+                  const details = field.key === 'minimumDeposit' ? broker.minimumDepositDetails : '';
+                  return '<td>' + escapeHtml(value === null || value === undefined || value === '' ? 'Not listed' : value) +
+                    (details ? '<small class="broker-data-table__note">' + escapeHtml(details) + '</small>' : '') +
+                  '</td>';
                 }).join('') +
               '</tr>';
             }).join('') + '</tbody>' +
@@ -514,6 +530,7 @@
     comparisonFields: COMPARISON_FIELDS,
     filterBrokers: filterBrokers,
     sortBrokers: sortBrokers,
+    sortDirectoryBrokers: sortDirectoryBrokers,
     addComparisonId: addComparisonId,
     removeComparisonId: removeComparisonId,
     getInitialComparisonIds: getInitialComparisonIds,

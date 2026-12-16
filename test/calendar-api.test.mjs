@@ -305,9 +305,27 @@ test("database failures are explicit and do not disclose the service key or upst
     },
   );
   const body = await result.text();
-  assert.equal(result.status, 503);
+  assert.equal(result.status, 500);
   assert.equal(body.includes(DATABASE_ENV.PUBLIC_CALENDAR_DATABASE_SERVICE_ROLE_KEY), false);
   assert.equal(body.includes("invalid key"), false);
+});
+
+test("calendar routes preserve upstream 4xx, 429, and 5xx statuses", async () => {
+  for (const status of [400, 401, 403, 404, 429, 500, 503]) {
+    const result = await handleNetlifyFunction(
+      request("/v1/calendar/countries"),
+      DATABASE_ENV,
+      {
+        fetchImpl: async () => response(
+          { error: "private upstream response" },
+          status,
+          status === 429 ? { "Retry-After": "30" } : {},
+        ),
+      },
+    );
+    assert.equal(result.status, status);
+    assert.equal((await result.text()).includes("private upstream response"), false);
+  }
 });
 
 test("database URLs outside the configured Supabase project host are rejected", async () => {

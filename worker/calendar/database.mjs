@@ -1,12 +1,31 @@
 import { fetchWithTimeout, getFetchImplementation } from "../functions/shared.mjs";
 
 export class CalendarDatabaseError extends Error {
-  constructor(code, message, status = 503) {
+  constructor(
+    code,
+    message,
+    status = 503,
+    { retryable = false, retryAfter = null } = {},
+  ) {
     super(message);
     this.name = "CalendarDatabaseError";
     this.code = code;
     this.status = status;
+    this.retryable = retryable;
+    this.retryAfter = retryAfter;
   }
+}
+
+function retryAfterValue(response) {
+  const value = response.headers.get("retry-after");
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return value;
+  return Number.isFinite(Date.parse(value)) ? value : null;
+}
+
+function isRetryableStatus(status) {
+  return status === 408 || status === 429 || status >= 500;
 }
 
 export function getCalendarDatabaseConfig(env = {}) {
@@ -85,6 +104,8 @@ export async function selectCalendarRows(
     throw new CalendarDatabaseError(
       "database_unavailable",
       "The public calendar database could not be reached.",
+      503,
+      { retryable: true },
     );
   }
 
@@ -96,6 +117,11 @@ export async function selectCalendarRows(
     throw new CalendarDatabaseError(
       "database_query_failed",
       "The public calendar database request failed.",
+      response.status,
+      {
+        retryable: isRetryableStatus(response.status),
+        retryAfter: retryAfterValue(response),
+      },
     );
   }
 
@@ -162,6 +188,8 @@ export async function callCalendarRpc(env, functionName, body, dependencies = {}
     throw new CalendarDatabaseError(
       "database_unavailable",
       "The public calendar database could not be reached.",
+      503,
+      { retryable: true },
     );
   }
   if (!response.ok) {
@@ -172,6 +200,11 @@ export async function callCalendarRpc(env, functionName, body, dependencies = {}
     throw new CalendarDatabaseError(
       "database_query_failed",
       "The public calendar database request failed.",
+      response.status,
+      {
+        retryable: isRetryableStatus(response.status),
+        retryAfter: retryAfterValue(response),
+      },
     );
   }
   try {

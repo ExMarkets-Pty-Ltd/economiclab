@@ -62,13 +62,15 @@ test('directory defaults to FP Markets first and preserves visitor-selected sort
   assert.deepEqual(input, brokers.slice().reverse());
 });
 
-test('FP Markets $2 minimum is funding-option-qualified while its account-type amount remains documented', () => {
+test('FP Markets minimum deposit is exactly $2 and account-type information remains documented', () => {
   const fpMarkets = brokers.find((broker) => broker.id === 'fp-markets');
 
   assert.equal(fpMarkets.minimumDeposit, '$2');
-  assert.match(fpMarkets.minimumDepositDetails, /minimum applies only to the qualifying funding option/);
-  assert.match(fpMarkets.minimumDepositDetails, /other payment methods or account types may have higher minimums/);
-  assert.match(fpMarkets.minimumDepositDetails, /AUD 100 or equivalent for Standard and Raw MT4\/MT5 accounts/);
+  assert.equal(
+    fpMarkets.accountTypeDetails,
+    'AUD 100 or equivalent for Standard and Raw MT4/MT5 accounts.'
+  );
+  assert.equal(Object.hasOwn(fpMarkets, 'minimumDepositDetails'), false);
 });
 
 test('comparison selection ignores unknown and duplicate ids and removes selected brokers', () => {

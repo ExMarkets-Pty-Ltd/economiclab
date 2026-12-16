@@ -20,11 +20,11 @@
       darkLogo: '/assets/images/fpmarkets white logo.png',
       website: 'https://www.fpmarkets.com/switch-to-fp-markets/?fpm-affiliate-utm-source=IB&fpm-affiliate-agt=64822',
       accountType: 'ECN/Raw',
+      accountTypeDetails: 'AUD 100 or equivalent for Standard and Raw MT4/MT5 accounts.',
       spread: 'Starting from 0.0 pips',
       commission: 'Zero',
       leverage: 'Up to 1:500, subject to account terms',
       minimumDeposit: '$2',
-      minimumDepositDetails: 'The $2 minimum applies only to the qualifying funding option; other payment methods or account types may have higher minimums. FP Markets lists AUD 100 or equivalent for Standard and Raw MT4/MT5 accounts.',
       regulation: 'FSCA, FSP Number: 50926',
       instruments: 'Forex, CFDs'
     }),
@@ -285,14 +285,14 @@
         return '<tr>' +
           '<th scope="row">' + brokerIdentityMarkup(broker) + '</th>' +
           '<td>' + escapeHtml(broker.regulation) + '</td>' +
-          '<td>' + escapeHtml(broker.accountType) + '</td>' +
-          '<td>' + escapeHtml(broker.spread) + '</td>' +
-          '<td>' + escapeHtml(broker.commission) + '</td>' +
-          '<td>' + escapeHtml(broker.minimumDeposit) +
-            (broker.minimumDepositDetails
-              ? '<small class="broker-data-table__note">' + escapeHtml(broker.minimumDepositDetails) + '</small>'
+          '<td>' + escapeHtml(broker.accountType) +
+            (broker.accountTypeDetails
+              ? '<small class="broker-data-table__note">' + escapeHtml(broker.accountTypeDetails) + '</small>'
               : '') +
           '</td>' +
+          '<td>' + escapeHtml(broker.spread) + '</td>' +
+          '<td>' + escapeHtml(broker.commission) + '</td>' +
+          '<td>' + escapeHtml(broker.minimumDeposit) + '</td>' +
           '<td>' + escapeHtml(broker.leverage) + '</td>' +
           '<td><a href="' + escapeHtml(broker.website) + '" target="_blank" rel="noopener noreferrer">Visit site ↗</a></td>' +
           '<td><button class="broker-button broker-button--small" type="button" data-compare-toggle="' + broker.id + '" aria-pressed="' + selected + '">' +
@@ -466,7 +466,7 @@
               return '<tr><th scope="row">' + escapeHtml(field.label) + '</th>' +
                 selected.map(function (broker) {
                   const value = broker[field.key];
-                  const details = field.key === 'minimumDeposit' ? broker.minimumDepositDetails : '';
+                  const details = field.key === 'accountType' ? broker.accountTypeDetails : '';
                   return '<td>' + escapeHtml(value === null || value === undefined || value === '' ? 'Not listed' : value) +
                     (details ? '<small class="broker-data-table__note">' + escapeHtml(details) + '</small>' : '') +
                   '</td>';
